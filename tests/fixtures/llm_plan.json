@@ -1,0 +1,15 @@
+{
+  "clarification_needed": false,
+  "reasoning": "固定的LLM响应测试夹具",
+  "confidence": "medium",
+  "modifications": [
+    {
+      "object_type": "Lights",
+      "name_filter": null,
+      "apply_to_all": true,
+      "fields": {
+        "Watts_per_Floor_Area": "existing_value * 0.95"
+      }
+    }
+  ]
+}

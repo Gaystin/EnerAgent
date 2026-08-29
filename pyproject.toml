@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eneragent"
+version = "0.1.0"
+description = "Five-agent LLM workflow for EnergyPlus IDF optimization"
+requires-python = ">=3.11"
+dependencies = [
+  "altair",
+  "eppy",
+  "matplotlib",
+  "openai",
+  "openpyxl",
+  "pandas",
+  "streamlit",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint.per-file-ignores]
+"main.py" = ["E402"]
+"main_case.py" = ["E402"]
+"main_task.py" = ["E402"]
+"streamlit_app.py" = ["E402"]
+"src/eneragent/libs/mappings/object_keywords.py" = ["F601"]

@@ -1,0 +1,327 @@
+"""EnergyPlus knowledge service."""
+from __future__ import annotations
+
+import re
+from typing import Dict, List, Optional, Set, Tuple
+
+from eneragent.agent.context.prompts import build_novelty_directive, build_retry_anti_repeat_directive, get_field_usage_summary
+from eneragent.agent.decision.plan_parser import extract_plan_field_keys
+from eneragent.agent.decision.plan_validator import check_field_diversity
+from eneragent.agent.decision.prompts import build_system_prompt, build_user_prompt
+from eneragent.agent.optimization.rules.temperature import contains_threshold_intent, get_temperature_mapping_issue
+from eneragent.knowledge.field_catalog import FieldCatalog
+from eneragent.knowledge.idd_parser import IDDParser
+from eneragent.knowledge.value_rules import build_balanced_expression_for_field, is_numeric_value, is_special_value
+
+
+class EnergyPlusKnowledgeBase(IDDParser, FieldCatalog):
+    def __init__(self, idd_path: str, idf_path: str = None):
+        self.idd_path = idd_path
+        self.idf_path = idf_path  # 添加IDF路径以检查实际值
+        self.objects_metadata = {}  # {object_type: {fields: [...], description: ...}}
+        self.keyword_mapping = self._build_keyword_mapping()
+        self.field_semantics = self._build_field_semantics()  # 字段语义库
+        self._ite_aircooled_present = False
+        self._parse_idd()
+        
+        # 缓存每个对象的可修改字段（通过检查IDF中的实际值）
+        self._modifiable_fields_cache = {}
+        if idf_path:
+            self._analyze_modifiable_fields(idf_path)
+
+    def _analyze_modifiable_fields(self, idf_path: str):
+        """
+        分析IDF文件中各对象类型的哪些字段包含可修改的数值
+        这解决了"提出建议但无法执行"的问题：某些对象虽然存在，但其字段都是引用或关键字
+        
+        关键改进：对于关键词映射中的所有对象类型，都进行分析，而不仅限于IDF中出现的对象
+        """
+        try:
+            from eppy.modeleditor import IDF
+            IDF.setiddname(self.idd_path)
+            idf = IDF(idf_path)
+            self._ite_aircooled_present = False
+            
+            # 收集需要分析的所有对象类型：包括IDF中出现的以及关键词映射中引用的
+            objects_to_analyze = set(idf.idfobjects.keys())
+            
+            # 添加关键词映射中的所有对象类型
+            for obj_types in self.keyword_mapping.values():
+                objects_to_analyze.update(obj_types)
+            
+            for obj_type in objects_to_analyze:
+                if obj_type not in self._modifiable_fields_cache:
+                    modifiable_fields = set()
+                
+                obj_type_u = str(obj_type).upper()
+                if obj_type_u.startswith('ELECTRICEQUIPMENT:ITE'):
+                    self._ite_aircooled_present = True
+                    
+                    # 获取该类型的对象实例
+                    objs = idf.idfobjects.get(obj_type, [])
+                    if not objs:
+                        # 如果IDF中没有该对象的实例，仍然分析其定义（从objects_metadata中）
+                        # 这是关键：确保Construction等对象被识别为无可修改字段
+                        # 不分析字段内容，直接标记为0个可修改字段（保守做法）
+                        # 除非以后需要更精确的分析
+                        self._modifiable_fields_cache[obj_type] = set()
+                        continue
+                    
+                    # 逐个检查该对象类型的所有字段。
+                    # 关键改进：不再只看第一个对象实例，避免因首个实例为 AutoSize/空值导致误判。
+                    # 只要同类型任一实例该字段为数值，即认为该字段具备可修改潜力。
+                    field_names = list(getattr(objs[0], 'fieldnames', []))
+                    for field_name in field_names:
+                        field_is_modifiable = False
+                        for obj in objs:
+                            try:
+                                field_value = getattr(obj, field_name, None)
+                                if field_value is None:
+                                    continue
+                                float(str(field_value))
+                                field_is_modifiable = True
+                                break
+                            except (ValueError, TypeError):
+                                continue
+                            except Exception:
+                                continue
+
+                        if field_is_modifiable:
+                            modifiable_fields.add(field_name)
+                    
+                    self._modifiable_fields_cache[obj_type] = modifiable_fields
+        except Exception:
+            # IDF加载失败或其他错误，跳过分析
+            pass
+
+    def _is_ite_return_air_fraction_locked_field(self, object_type: str, field_name: str) -> bool:
+        """ITE 场景下锁定 Lights.Return_Air_Fraction，防止其进入候选集或被修改。"""
+        if not self._ite_aircooled_present:
+            return False
+
+        object_type_u = str(object_type).upper()
+        field_name_u = re.sub(r'[^A-Z0-9]', '', str(field_name).upper())
+        return object_type_u == 'LIGHTS' and field_name_u == 'RETURNAIRFRACTION'
+
+    def _filter_locked_fields(self, object_type: str, fields: List[str]) -> List[str]:
+        """根据当前 IDF 场景过滤硬锁字段。"""
+        if not fields:
+            return fields
+        return [f for f in fields if not self._is_ite_return_air_fraction_locked_field(object_type, f)]
+
+    def _get_modifiable_fields(self, object_type: str) -> set:
+        """
+        获取该对象类型已确认可修改的字段集合
+        如果没有IDF分析数据，返回空集（安全做法）
+        """
+        return self._modifiable_fields_cache.get(object_type, set())
+
+    def get_enhanced_context(self, user_request: str) -> Dict:
+        """
+        为 LLM 生成增强的上下文信息，包含字段的物理含义
+        返回：{
+            'matched_objects': [{object_type, description, fields_with_semantics}],
+            'user_intent': 用户真实意图分析
+        }
+        """
+        matched_obj_types = self.match_objects_by_keywords(user_request)
+        
+        enhanced_context = {
+            'matched_objects': [],
+            'user_intent_analysis': self._analyze_user_intent(user_request)
+        }
+        
+        for obj_type in matched_obj_types:
+            obj_info = self.get_object_info(obj_type)
+            candidate_fields = self.match_fields_by_keywords(obj_type, user_request)
+            
+            # 为每个字段添加语义信息
+            fields_with_semantics = []
+            obj_semantics = self.field_semantics.get(obj_type, {})
+            
+            for field in candidate_fields:
+                field_info = {
+                    'field_name': field,
+                    'description': '未知字段'
+                }
+                
+                # 如果有字段语义信息，添加详细描述
+                if field in obj_semantics:
+                    semantic = obj_semantics[field]
+                    field_info.update({
+                        'description': semantic.get('description', ''),
+                        'unit': semantic.get('unit', ''),
+                        'range': semantic.get('range', []),
+                        'semantic': semantic.get('semantic', ''),
+                        'related_concepts': semantic.get('related_concept', [])
+                    })
+                
+                fields_with_semantics.append(field_info)
+            
+            enhanced_context['matched_objects'].append({
+                'object_type': obj_type,
+                'description': obj_info.get('description', ''),
+                'all_fields': obj_info.get('fields', []),
+                'candidate_fields': fields_with_semantics
+            })
+        
+        return enhanced_context
+
+    def format_for_llm(self, user_request: str) -> str:
+        """
+        为 LLM 格式化知识库信息
+        关键：提供字段的物理含义，让LLM能够推理而不是查表
+        """
+        context = self.get_enhanced_context(user_request)
+        
+        if not context['matched_objects']:
+            return "未找到匹配的对象类型，请使用完整的对象列表。"
+        
+        formatted = "【知识库分析】\n"
+        formatted += f"用户需求: {user_request}\n\n"
+        
+        # 分析用户意图
+        intent = context['user_intent_analysis']
+        if intent.get('likely_goals'):
+            formatted += f"用户目标: {', '.join(intent['likely_goals'])}\n"
+            formatted += f"可能的修改方向: {', '.join(intent.get('possible_actions', []))}\n\n"
+        
+        formatted += "【推荐的对象类型和字段】\n"
+        formatted += "=" * 60 + "\n\n"
+        
+        for idx, obj in enumerate(context['matched_objects'], 1):
+            formatted += f"{idx}. {obj['object_type']}\n"
+            if obj['description']:
+                formatted += f"   说明: {obj['description']}\n\n"
+            
+            formatted += "   该对象的可修改字段:\n"
+            for field_info in obj['candidate_fields']:
+                formatted += f"   • {field_info['field_name']}\n"
+                formatted += f"     含义: {field_info.get('description', '未知')}\n"
+                if field_info.get('unit'):
+                    formatted += f"     单位: {field_info['unit']}\n"
+                if field_info.get('range'):
+                    formatted += f"     范围: {field_info['range'][0]} - {field_info['range'][1]}\n"
+                if field_info.get('semantic'):
+                    formatted += f"     物理意义: {field_info['semantic']}\n"
+                formatted += "\n"
+            
+            formatted += "\n"
+        
+        formatted += "=" * 60 + "\n"
+        formatted += "【重要提示】\n"
+        formatted += "上面的字段列表是初步候选。请根据用户的真实意图和每个字段的物理含义，\n"
+        formatted += "推理应该修改哪个字段，以及是增加还是减少该字段的值。\n"
+        formatted += "注意：某些用户概念（如'遮阳系数'）在IDF中可能不是单一字段，\n"
+        formatted += "而是多个字段（透射率、反射率）的组合，需要根据物理原理来判断。\n"
+        
+        return formatted
+
+    def build_system_prompt(self, optimization_mode: str = "target") -> str:
+        """构建LLM系统提示词。"""
+        return build_system_prompt(optimization_mode=optimization_mode)
+
+    def build_user_prompt(
+        self,
+        user_request: str,
+        kb_context: Dict,
+        field_usage_summary: str,
+        min_categories: int,
+        min_modifications: int,
+        max_modifications: int,
+        enable_novelty_constraints: bool,
+        base_novelty_directive: str,
+        optimization_mode: str = "target",
+    ) -> str:
+        """构建LLM用户提示词。"""
+        return build_user_prompt(
+            user_request=user_request,
+            kb_context=kb_context,
+            field_usage_summary=field_usage_summary,
+            min_categories=min_categories,
+            min_modifications=min_modifications,
+            max_modifications=max_modifications,
+            enable_novelty_constraints=enable_novelty_constraints,
+            base_novelty_directive=base_novelty_directive,
+            optimization_mode=optimization_mode,
+            is_numeric_value=is_numeric_value,
+            is_special_value=is_special_value,
+        )
+
+    def extract_plan_field_keys(self, plan: Dict) -> Set[str]:
+        """从LLM计划中提取标准化字段键集合 OBJECT.FIELD。"""
+        return extract_plan_field_keys(plan)
+
+    def build_novelty_directive(
+        self,
+        last_round_fields: Set[str],
+        field_modification_history: Dict[str, int],
+        rejected_plan_keys: Set[str] = None,
+        max_items: int = 10,
+    ) -> str:
+        """构建给LLM的低频/未出现字段约束。"""
+        return build_novelty_directive(
+            last_round_fields=last_round_fields,
+            field_modification_history=field_modification_history,
+            rejected_plan_keys=rejected_plan_keys,
+            max_items=max_items,
+        )
+
+    def build_retry_anti_repeat_directive(
+        self,
+        last_round_fields: Set[str],
+        rejected_plan_keys: Set[str] = None,
+        max_items: int = 12,
+    ) -> str:
+        """构建重试反重复约束。"""
+        return build_retry_anti_repeat_directive(
+            last_round_fields=last_round_fields,
+            rejected_plan_keys=rejected_plan_keys,
+            max_items=max_items,
+        )
+
+    def get_field_usage_summary(
+        self,
+        field_modification_history: Dict[str, int],
+        max_high_freq: int = 10,
+        max_low_freq: int = 10,
+    ) -> str:
+        """生成字段使用频率摘要，用于LLM prompt。"""
+        return get_field_usage_summary(
+            field_modification_history=field_modification_history,
+            max_high_freq=max_high_freq,
+            max_low_freq=max_low_freq,
+        )
+
+    def contains_threshold_intent(self, text: str) -> bool:
+        """判断文本是否包含阈值/上下限语义。"""
+        return contains_threshold_intent(text)
+
+    def get_temperature_mapping_issue(self, plan: Dict, user_request: str) -> Optional[str]:
+        """校验温度建议是否符合“设计温度优先、阈值按语义启用”的规则。"""
+        return get_temperature_mapping_issue(plan, user_request)
+
+    def check_field_diversity(
+        self,
+        plan: Dict,
+        last_round_fields: Set[str],
+        field_modification_history: Dict[str, int],
+    ) -> Tuple[bool, Optional[str]]:
+        """检查优化方案的字段多样性。"""
+        return check_field_diversity(
+            plan=plan,
+            last_round_fields=last_round_fields,
+            field_modification_history=field_modification_history,
+        )
+
+    def is_special_value(self, value) -> bool:
+        """检测字段值是否为EnergyPlus特殊关键字（不应修改）。"""
+        return is_special_value(value)
+
+    def is_numeric_value(self, value) -> bool:
+        """判断字段值是否为可计算的数值。"""
+        return is_numeric_value(value)
+
+    def build_balanced_expression_for_field(self, object_type: str, field_name: str) -> str:
+        """为指定字段构造保守平衡的表达式（用于多样性补充）。"""
+        return build_balanced_expression_for_field(object_type, field_name)
