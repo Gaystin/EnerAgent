@@ -1,6 +1,6 @@
 # EnerAgent：基于五智能体的 EnergyPlus IDF 自动优化工作流
 
-EnerAgent 是一个面向建筑能耗优化的 Python/Streamlit 项目。它以 EnergyPlus 的 IDF 建筑模型和 EPW 气象文件为输入，通过 LLM 生成优化建议，在知识库与物理规则约束下修改 IDF，再运行 EnergyPlus 验证修改效果。系统支持多条工作流并行迭代，并输出日志、修改后的 IDF、EnergyPlus 结果、曲线和 Excel 汇总表。
+EnerAgent 是一个面向建筑能耗优化的 Python/Streamlit 项目。它以 EnergyPlus 的 IDF 建筑模型和 EPW 气象文件为输入，通过 LLM 生成优化建议，在知识库与物理规则约束下修改 IDF，再运行 EnergyPlus 验证修改效果。系统支持多条工作流并行迭代，并输出日志、修改后的 IDF、EnergyPlus 结果和曲线。
 
 ## 1. 系统总体逻辑
 
@@ -211,7 +211,36 @@ python -m pip install -e ".[dev]"
 python -m pip install -e .
 ```
 
-## 4. 使用方式：Streamlit
+## 4. 使用方式
+
+### 4.1 直接运行 `main.py`
+
+在 `main.py` 顶部的“Direct single-run configuration”中设置 IDF、IDD、API Key、气象文件、优化模式、工作流条数、最大迭代次数和目标节能幅度，然后运行：
+
+```powershell
+python .\main.py
+```
+
+每次运行都在 `Results/` 中创建独立目录，不会覆盖之前的结果。城市名从 `WEATHER_PATH` 的 EPW 文件名自动提取。
+
+- 收敛早停模式：`<时间戳>-<城市>-convergence-<工作流条数>-<最大迭代次数>`
+- 节能目标模式：`<时间戳>-<城市>-target-<工作流条数>-<目标节能幅度>`
+
+例如：
+
+```text
+Results/
+├─ 20260830_153045_123456-Wuhan-convergence-1-50/
+│  ├─ optimization_logs_并行/
+│  ├─ optimization_results_并行/
+│  └─ optimization_plot_并行/
+└─ 20260830_164500_654321-Wuhan-target-1-30/
+   ├─ optimization_logs_并行/
+   ├─ optimization_results_并行/
+   └─ optimization_plot_并行/
+```
+
+### 4.2 Streamlit Web 端
 
 启动：
 
@@ -230,7 +259,7 @@ python -m streamlit run .\streamlit_app.py
 7. 目标模式下设置最大节能幅度目标。
 8. 点击“启动并行优化与可视化”。
 
-Web 结果保存在：
+Web 端使用自己的运行目录，不写入 `Results/`，结果保存在：
 
 ```text
 web/<运行时间>/
@@ -296,8 +325,12 @@ optimizer.run_optimization_loop(max_iterations=20)
 
 这样每条工作流在没有模拟、数据或方案错误中断的情况下运行到 20 个优化轮次。Web 页面目前不提供完全关闭早停的开关，需要时可通过 Python 代码直接调用工作流。
 
-
 ## 6. 输出结果说明
+
+直接运行 `main.py` 和 Web 端都会保存日志、模拟结果和图表，但运行根目录和附加文件不同：
+
+- `main.py`：保存在 `Results/<时间戳-城市-模式-工作流条数-模式参数>/`，每次运行独立保存。
+- Web 端：保存在 `web/<运行时间>/`，额外包含 `uploads/` 和 `dashboard_snapshot.json`。
 
 ### `optimization_logs_*`
 
@@ -309,4 +342,4 @@ optimizer.run_optimization_loop(max_iterations=20)
 
 ### `optimization_plot_*`
 
-保存单工作流能耗曲线和并行工作流对比图。
+保存单工作流能耗曲线和并行工作流对比图。所有生成的图片均同时保存为同名 `.png` 和 `.svg` 文件。

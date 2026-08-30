@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sys
 import threading
+from datetime import datetime
 from pathlib import Path
 from threading import Lock
 from time import perf_counter
@@ -27,6 +28,22 @@ from eneragent.workflow.early_stop import EarlyStopPolicy
 from eneragent.workflow.parallel import ParallelWorkflowRunner
 
 os.environ.setdefault("MPLBACKEND", "Agg")
+
+# =========================
+# Direct single-run configuration
+# =========================
+IDF_PATH = "in_v24.2.idf"
+IDD_PATH = "Energy+v24.2.idd"
+API_KEY_PATH = "api_key.txt"
+WEATHER_PATH = os.path.join("weather", "Beijing.epw")
+OPTIMIZATION_MODE = "convergence"
+NUM_WORKFLOWS = 1
+MAX_ITERATIONS = 50
+TARGET_SAVING_PCT = 50.0
+RESULTS_DIR = "Results"
+LOG_DIR_NAME = "optimization_logs_并行"
+OPTIMIZATION_DIR_NAME = "optimization_results_并行"
+PLOT_DIR_NAME = "optimization_plot_并行"
 
 
 class EnergyPlusWorkflow(
@@ -304,3 +321,42 @@ class EnergyPlusWorkflow(
             if hasattr(self._log_context, 'iteration'):
                 del self._log_context.iteration
             self._detach_workflow_thread_handler(thread_handler)
+
+
+def _build_run_directory(started_at: datetime) -> Path:
+    """Build the unique result directory for one direct main.py run."""
+    mode = str(OPTIMIZATION_MODE).strip().lower()
+    if mode not in {"convergence", "target"}:
+        raise ValueError("OPTIMIZATION_MODE must be 'convergence' or 'target'")
+
+    city_name = Path(WEATHER_PATH).stem
+    timestamp = started_at.strftime("%Y%m%d_%H%M%S_%f")
+    mode_value = MAX_ITERATIONS if mode == "convergence" else f"{TARGET_SAVING_PCT:g}"
+    return Path(RESULTS_DIR) / f"{timestamp}-{city_name}-{mode}-{NUM_WORKFLOWS}-{mode_value}"
+
+
+def main() -> None:
+    """Run one configured EnergyPlus optimization directly from main.py."""
+    mode = str(OPTIMIZATION_MODE).strip().lower()
+    run_dir = _build_run_directory(datetime.now())
+    optimizer = EnergyPlusWorkflow(
+        idf_path=IDF_PATH,
+        idd_path=IDD_PATH,
+        api_key_path=API_KEY_PATH,
+        epw_path=WEATHER_PATH,
+        city_name=Path(WEATHER_PATH).stem,
+        optimization_mode=mode,
+        log_dir=run_dir / LOG_DIR_NAME,
+        optimization_dir=run_dir / OPTIMIZATION_DIR_NAME,
+        plot_dir=run_dir / PLOT_DIR_NAME,
+        num_workflows=NUM_WORKFLOWS,
+    )
+    optimizer.max_iterations_cap = MAX_ITERATIONS
+    if mode == "target":
+        optimizer.early_stop_target_total_saving_pct = TARGET_SAVING_PCT
+        optimizer.iteration_efficiency_agent.target_saving_pct = TARGET_SAVING_PCT
+    optimizer.run_optimization_loop(max_iterations=MAX_ITERATIONS)
+
+
+if __name__ == "__main__":
+    main()

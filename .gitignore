@@ -1,22 +1,9 @@
 /api_key.txt
 /Energy+v24.2.idd
 /in_v24.2.idf
-/.web_runtime
 /weather
-/各城市迭代结果_50%节能率
-/各城市迭代结果_早停
-/各城市迭代结果
-/api key
-/debug
-/Task
-/Task-result
-/figures
 /web
-/log
-/Task-new
-/Case
-/Case-result
-/case.xlsx
+/Results
 /pyrightconfig.json
 __pycache__/
 *.py[cod]
