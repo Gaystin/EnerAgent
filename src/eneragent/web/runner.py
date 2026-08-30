@@ -276,6 +276,9 @@ def _run_optimizer_in_thread(snapshot_path: str, config: dict[str, Any], runtime
             plot_dir=config["plot_dir"],
             num_workflows=int(config["num_workflows"]),
             optimization_mode=str(config.get("optimization_mode", DEFAULT_OPTIMIZATION_MODE) or DEFAULT_OPTIMIZATION_MODE),
+            target_saving_pct=float(
+                config.get("early_stop_target_total_saving_pct", DEFAULT_EARLY_STOP_TARGET_SAVING_PCT)
+            ),
         )
         _suppress_console_logs(optimizer.logger)
         capture_handler = _attach_capture_handler(optimizer, capture_state, capture_lock)
@@ -288,10 +291,6 @@ def _run_optimizer_in_thread(snapshot_path: str, config: dict[str, Any], runtime
         snapshot_thread.start()
 
         optimizer.max_iterations_cap = int(config.get("max_iterations_cap", config.get("optimization_rounds", DEFAULT_MAX_ITERATIONS)) or DEFAULT_MAX_ITERATIONS)
-        optimizer.early_stop_target_total_saving_pct = float(
-            config.get("early_stop_target_total_saving_pct", DEFAULT_EARLY_STOP_TARGET_SAVING_PCT)
-            or DEFAULT_EARLY_STOP_TARGET_SAVING_PCT
-        )
         optimizer.run_optimization_loop(max_iterations=int(config["max_iterations"]))
         runtime_state["status"] = "finished"
         runtime_state["finished_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

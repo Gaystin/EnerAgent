@@ -140,7 +140,12 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
         enable_novelty_constraints = False
         base_novelty_directive = ""
         system_prompt = self.knowledge_base.build_system_prompt(
-            optimization_mode=self.optimization_mode
+            optimization_mode=self.optimization_mode,
+            target_saving_pct=(
+                self.early_stop_target_total_saving_pct
+                if self.optimization_mode == "target"
+                else None
+            ),
         )
         mode = str(getattr(self, 'current_building_mode', '冷热均衡') or '冷热均衡')
         ratio = getattr(self, 'current_heating_to_cooling_ratio', None)

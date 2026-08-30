@@ -20,6 +20,10 @@ from .views import _pick_best_iteration, _pick_iteration_payload, _render_baseli
 
 __all__ = ['_list_weather_city_options', 'main']
 
+
+def _build_web_run_id(started_at: datetime) -> str:
+    return started_at.strftime("%Y%m%d_%H%M%S_%f")
+
 @st.cache_data(show_spinner=False, max_entries=8)
 def _list_weather_city_options() -> list[dict[str, str]]:
     options: list[dict[str, str]] = []
@@ -89,7 +93,7 @@ def main() -> None:
         mode_options = [MODE_CONVERGENCE, MODE_TARGET]
         mode_labels = {
             MODE_CONVERGENCE: "早停收敛模式（最多 40 轮，不限节能目标）",
-            MODE_TARGET: "节能目标模式（目标 50%，尽快达标）",
+            MODE_TARGET: "节能目标模式（按设定目标，尽快达标）",
         }
 
         st.markdown("<div class='config-section-label'>气象与优化模式</div>", unsafe_allow_html=True)
@@ -187,7 +191,7 @@ def main() -> None:
                 return
 
             os.makedirs(RUNTIME_DIR, exist_ok=True)
-            run_id = datetime.now().strftime("%Y%m%d%H%M")
+            run_id = _build_web_run_id(datetime.now())
             run_root = os.path.join(WEB_RUNS_DIR, run_id)
             snapshot_path = os.path.join(run_root, "dashboard_snapshot.json")
             upload_dir = os.path.join(run_root, "uploads")

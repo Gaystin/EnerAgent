@@ -259,10 +259,10 @@ python -m streamlit run .\streamlit_app.py
 7. 目标模式下设置最大节能幅度目标。
 8. 点击“启动并行优化与可视化”。
 
-Web 端使用自己的运行目录，不写入 `Results/`，结果保存在：
+Web 端使用自己的运行目录，不写入 `Results/`。运行时间精确到微秒，同一分钟内重新运行也不会覆盖之前的结果：
 
 ```text
-web/<运行时间>/
+web/<YYYYMMDD_HHMMSS_微秒>/
 ├─ uploads/                       本次上传的 IDF 和 Key 文本
 ├─ optimization_logs_web/        日志
 ├─ optimization_results_web/     各工作流、各轮模拟结果和修改后 IDF
@@ -277,20 +277,20 @@ web/<运行时间>/
 | 节能目标模式 | `target` | 达到目标总节能率后停止；默认目标 50% |
 | 收敛早停模式 | `convergence` | 最近若干轮节能率变化都足够小时停止 |
 
-构造函数默认值：
+工作流默认配置：
 
 ```python
 early_stop_enabled = True
-early_stop_target_total_saving_pct = 50.0
+target_saving_pct = 50.0
 early_stop_min_iterations = 2
-early_stop_convergence_patience = 5
-early_stop_min_delta_pct = 0.2
+convergence_patience = 5
+convergence_min_delta_pct = 0.2
 max_iterations_cap = 50
 ```
 
 - `early_stop_min_iterations`：达到该历史长度前不判断早停；历史包含第 0 轮。
-- `early_stop_convergence_patience`：观察的连续节能率变化次数。
-- `early_stop_min_delta_pct`：每次节能率绝对变化允许的最大百分点。
+- `convergence_patience`：构造工作流时设置的连续节能率变化观察次数。
+- `convergence_min_delta_pct`：构造工作流时设置的每次节能率绝对变化上限（百分点）。
 - `max_iterations_cap`：最大优化轮数，不含第 0 轮基准模拟。
 
 ### 5.1 目标模式
@@ -298,8 +298,7 @@ max_iterations_cap = 50
 Web 直接选择“节能目标模式”并填写目标。Python 中：
 
 ```python
-optimizer = EnergyPlusWorkflow(..., optimization_mode="target")
-optimizer.early_stop_target_total_saving_pct = 30.0
+optimizer = EnergyPlusWorkflow(..., optimization_mode="target", target_saving_pct=30.0)
 optimizer.max_iterations_cap = 40
 optimizer.run_optimization_loop()
 ```
@@ -307,13 +306,16 @@ optimizer.run_optimization_loop()
 ### 5.2 收敛模式
 
 ```python
-optimizer = EnergyPlusWorkflow(..., optimization_mode="convergence")
-optimizer.early_stop_convergence_patience = 5
-optimizer.early_stop_min_delta_pct = 0.2
+optimizer = EnergyPlusWorkflow(
+    ...,
+    optimization_mode="convergence",
+    convergence_patience=5,
+    convergence_min_delta_pct=0.2,
+)
 optimizer.run_optimization_loop(max_iterations=40)
 ```
 
-当前收敛定义：最近 `patience` 次节能率的绝对变化均不超过 `early_stop_min_delta_pct` 个百分点。
+当前收敛定义：最近 `convergence_patience` 次节能率的绝对变化均不超过 `convergence_min_delta_pct` 个百分点。
 
 ### 5.3 完全关闭早停，运行固定轮数
 
@@ -330,7 +332,7 @@ optimizer.run_optimization_loop(max_iterations=20)
 直接运行 `main.py` 和 Web 端都会保存日志、模拟结果和图表，但运行根目录和附加文件不同：
 
 - `main.py`：保存在 `Results/<时间戳-城市-模式-工作流条数-模式参数>/`，每次运行独立保存。
-- Web 端：保存在 `web/<运行时间>/`，额外包含 `uploads/` 和 `dashboard_snapshot.json`。
+- Web 端：保存在 `web/<YYYYMMDD_HHMMSS_微秒>/`，额外包含 `uploads/` 和 `dashboard_snapshot.json`。
 
 ### `optimization_logs_*`
 

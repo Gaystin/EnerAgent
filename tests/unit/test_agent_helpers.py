@@ -6,6 +6,7 @@ from eneragent.agent.context.prompts import (
     build_retry_anti_repeat_directive,
     get_field_usage_summary,
 )
+from eneragent.agent.context.history import LLMIterationEfficiencyAgent
 from eneragent.agent.decision.plan_parser import extract_plan_field_keys
 from eneragent.agent.optimization.rules.temperature import get_temperature_mapping_issue
 
@@ -26,6 +27,21 @@ def test_decision_and_optimization_helpers() -> None:
     }
     assert extract_plan_field_keys(plan) == {"LIGHTS.WATTS_PER_ZONE_FLOOR_AREA"}
     assert get_temperature_mapping_issue(plan, "降低照明功率") is None
+
+
+def test_iteration_efficiency_directive_uses_configured_target() -> None:
+    agent = LLMIterationEfficiencyAgent(target_saving_pct=30.0)
+    history = [
+        {"metrics": {"total_site_energy_kwh": 100.0}},
+        {"metrics": {"total_site_energy_kwh": 72.0}},
+    ]
+
+    directive = agent.build_directive(history, {})
+
+    assert "与目标30.00%的差距" in directive
+    assert "跨越30%目标" in directive
+    assert "尽快达到30%目标" in directive
+    assert "50%目标" not in directive
 
 
 def test_expression_behavior_is_preserved() -> None:

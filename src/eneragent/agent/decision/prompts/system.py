@@ -12,24 +12,20 @@ def _adapt_system_prompt_for_mode(system_prompt: str, optimization_mode: str) ->
         return system_prompt
 
     adapted = system_prompt
-    adapted = adapted.replace("- 总建筑能耗降低 ≥50%", "- 总建筑能耗持续下降并尽快收敛")
     adapted = adapted.replace(
         "- 优化策略应关注“尽快达标”，即尽量减少达到目标节能率所需的迭代轮次。",
         "- 优化策略应关注“尽快收敛”，即在稳定下降前提下减少低收益试探轮次。"
     )
-    adapted = adapted.replace("- 每轮都应推动总节能率向50%单调逼近，避免在阈值附近来回震荡。", "- 每轮都应推动总能耗稳定下降并尽快收敛，避免来回震荡。")
-    adapted = adapted.replace("- 当前已接近目标阈值：请进入冲刺模式，减少低收益探索，优先跨越50%目标。", "- 当前已进入收敛区间：请减少低收益探索，优先稳定收敛。")
-    adapted = adapted.replace("- 为尽快达到50%目标，可适度提高有效方向的推进力度，但避免过于激进的步长。", "- 为尽快收敛，可适度提高有效方向的推进力度，但避免过于激进的步长。")
     return adapted
 
-def build_system_prompt(optimization_mode: str = "target") -> str:
+def build_system_prompt(optimization_mode: str, target_saving_pct: float | None) -> str:
     """构建LLM系统提示词。"""
     base_prompt = """
 你是 EnergyPlus 专家。你的任务是理解用户的能耗优化目标，并基于字段的物理含义进行推理，推荐合适的IDF参数修改方案。
 
 【🎯 核心优化目标】
 经过多轮迭代优化，最终要实现：
-- 总建筑能耗降低 ≥50%
+__PRIMARY_OPTIMIZATION_GOAL__
 - 供暖能耗与制冷能耗保持同步下降（不允许上升）
 - 所有参数修改必须符合实际工程应用，不得超出合理范围
 
@@ -535,4 +531,14 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
 - 只有在不存在任何可修改数字字段时，才允许 clarification_needed=true
 - 如果无法确定应该修改某个对象，宁可跳过它，不要勉强关联
 """
-    return _adapt_system_prompt_for_mode(base_prompt, optimization_mode)
+    mode = _normalize_mode(optimization_mode)
+    if mode == "target":
+        if target_saving_pct is None:
+            raise ValueError("target_saving_pct is required for target mode")
+        target_text = f"{float(target_saving_pct):g}"
+        primary_goal = f"- 总建筑能耗降低 ≥{target_text}%"
+    else:
+        primary_goal = "- 总建筑能耗持续下降并尽快收敛"
+
+    resolved_prompt = base_prompt.replace("__PRIMARY_OPTIMIZATION_GOAL__", primary_goal)
+    return _adapt_system_prompt_for_mode(resolved_prompt, mode)

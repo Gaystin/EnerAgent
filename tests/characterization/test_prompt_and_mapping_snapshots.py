@@ -2,6 +2,8 @@
 import hashlib
 import json
 
+import pytest
+
 from eneragent.agent.decision.prompts import build_system_prompt, build_user_prompt
 from eneragent.knowledge.value_rules import is_numeric_value, is_special_value
 from eneragent.libs.mappings.registry import (
@@ -37,8 +39,20 @@ def _user_prompt(mode: str) -> str:
 
 
 def test_system_prompts_match_original_text() -> None:
-    assert _text_hash(build_system_prompt("target")) == "80bba4029390d8bb02fd0da3e81e0f2056c907be8804a4d6d54fc1958a8f5f4c"
-    assert _text_hash(build_system_prompt("convergence")) == "13d1e899b4edd549584fdba0fd2c81fd5a42a3e59d5d5992a366dbcb30a263d0"
+    assert _text_hash(build_system_prompt("target", 50.0)) == "80bba4029390d8bb02fd0da3e81e0f2056c907be8804a4d6d54fc1958a8f5f4c"
+    assert _text_hash(build_system_prompt("convergence", None)) == "13d1e899b4edd549584fdba0fd2c81fd5a42a3e59d5d5992a366dbcb30a263d0"
+
+
+def test_target_system_prompt_uses_configured_saving_target() -> None:
+    prompt = build_system_prompt("target", target_saving_pct=30.0)
+
+    assert "- 总建筑能耗降低 ≥30%" in prompt
+    assert "- 总建筑能耗降低 ≥50%" not in prompt
+
+
+def test_target_system_prompt_requires_explicit_saving_target() -> None:
+    with pytest.raises(ValueError, match="target_saving_pct is required for target mode"):
+        build_system_prompt("target", None)
 
 
 def test_user_prompts_match_original_text() -> None:

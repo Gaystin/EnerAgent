@@ -40,6 +40,8 @@ OPTIMIZATION_MODE = "convergence"
 NUM_WORKFLOWS = 1
 MAX_ITERATIONS = 50
 TARGET_SAVING_PCT = 50.0
+CONVERGENCE_PATIENCE = 5
+CONVERGENCE_MIN_DELTA_PCT = 0.2
 RESULTS_DIR = "Results"
 LOG_DIR_NAME = "optimization_logs_并行"
 OPTIMIZATION_DIR_NAME = "optimization_results_并行"
@@ -73,6 +75,9 @@ class EnergyPlusWorkflow(
         num_workflows=1,
         city_name=None,
         optimization_mode="target",
+        target_saving_pct=50.0,
+        convergence_patience=5,
+        convergence_min_delta_pct=0.2,
     ):
         self.idf_path = idf_path
         self.idd_path = idd_path
@@ -101,10 +106,10 @@ class EnergyPlusWorkflow(
         self.optimization_mode = self._normalize_optimization_mode(optimization_mode)
 
         self.early_stop_enabled = True
-        self.early_stop_target_total_saving_pct = 50.0
+        self.early_stop_target_total_saving_pct = float(target_saving_pct)
         self.early_stop_min_iterations = 2
-        self.early_stop_convergence_patience = 5
-        self.early_stop_min_delta_pct = 0.2
+        self.early_stop_convergence_patience = int(convergence_patience)
+        self.early_stop_min_delta_pct = float(convergence_min_delta_pct)
         self.max_iterations_cap = 50
 
         self.initialize_context_agent()
@@ -346,15 +351,15 @@ def main() -> None:
         epw_path=WEATHER_PATH,
         city_name=Path(WEATHER_PATH).stem,
         optimization_mode=mode,
+        target_saving_pct=TARGET_SAVING_PCT,
+        convergence_patience=CONVERGENCE_PATIENCE,
+        convergence_min_delta_pct=CONVERGENCE_MIN_DELTA_PCT,
         log_dir=run_dir / LOG_DIR_NAME,
         optimization_dir=run_dir / OPTIMIZATION_DIR_NAME,
         plot_dir=run_dir / PLOT_DIR_NAME,
         num_workflows=NUM_WORKFLOWS,
     )
     optimizer.max_iterations_cap = MAX_ITERATIONS
-    if mode == "target":
-        optimizer.early_stop_target_total_saving_pct = TARGET_SAVING_PCT
-        optimizer.iteration_efficiency_agent.target_saving_pct = TARGET_SAVING_PCT
     optimizer.run_optimization_loop(max_iterations=MAX_ITERATIONS)
 
 

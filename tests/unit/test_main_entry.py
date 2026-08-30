@@ -1,6 +1,5 @@
 from datetime import datetime
 from pathlib import Path
-from types import SimpleNamespace
 
 import main
 
@@ -12,7 +11,6 @@ def test_main_runs_one_configured_workflow(monkeypatch) -> None:
     class FakeWorkflow:
         def __init__(self, **kwargs):
             calls["config"] = kwargs
-            self.iteration_efficiency_agent = None
 
         def run_optimization_loop(self, max_iterations):
             calls["run_count"] = calls.get("run_count", 0) + 1
@@ -34,6 +32,9 @@ def test_main_runs_one_configured_workflow(monkeypatch) -> None:
         "epw_path": weather_path,
         "city_name": "Wuhan",
         "optimization_mode": "convergence",
+        "target_saving_pct": main.TARGET_SAVING_PCT,
+        "convergence_patience": main.CONVERGENCE_PATIENCE,
+        "convergence_min_delta_pct": main.CONVERGENCE_MIN_DELTA_PCT,
         "log_dir": run_dir / main.LOG_DIR_NAME,
         "optimization_dir": run_dir / main.OPTIMIZATION_DIR_NAME,
         "plot_dir": run_dir / main.PLOT_DIR_NAME,
@@ -46,9 +47,7 @@ def test_main_applies_target_saving_configuration(monkeypatch) -> None:
 
     class FakeWorkflow:
         def __init__(self, **kwargs):
-            calls["optimizer"] = self
             calls["config"] = kwargs
-            self.iteration_efficiency_agent = SimpleNamespace(target_saving_pct=50.0)
 
         def run_optimization_loop(self, max_iterations):
             calls["max_iterations"] = max_iterations
@@ -60,12 +59,9 @@ def test_main_applies_target_saving_configuration(monkeypatch) -> None:
 
     main.main()
 
-    optimizer = calls["optimizer"]
     assert calls["config"]["optimization_mode"] == "target"
+    assert calls["config"]["target_saving_pct"] == 30.0
     assert calls["max_iterations"] == main.MAX_ITERATIONS
-    assert optimizer.max_iterations_cap == main.MAX_ITERATIONS
-    assert optimizer.early_stop_target_total_saving_pct == 30.0
-    assert optimizer.iteration_efficiency_agent.target_saving_pct == 30.0
 
 
 def test_build_run_directory_for_convergence_mode(monkeypatch) -> None:

@@ -217,9 +217,16 @@ class EnergyPlusKnowledgeBase(IDDParser, FieldCatalog):
         
         return formatted
 
-    def build_system_prompt(self, optimization_mode: str = "target") -> str:
+    def build_system_prompt(
+        self,
+        optimization_mode: str,
+        target_saving_pct: float | None,
+    ) -> str:
         """构建LLM系统提示词。"""
-        return build_system_prompt(optimization_mode=optimization_mode)
+        return build_system_prompt(
+            optimization_mode=optimization_mode,
+            target_saving_pct=target_saving_pct,
+        )
 
     def build_user_prompt(
         self,

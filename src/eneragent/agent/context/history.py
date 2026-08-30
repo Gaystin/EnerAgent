@@ -42,6 +42,7 @@ class LLMIterationEfficiencyAgent:
         best_saving = max(saving_series) if saving_series else 0.0
         latest_saving = saving_series[-1] if saving_series else 0.0
         remaining = max(0.0, self.target_saving_pct - latest_saving)
+        target_text = f"{self.target_saving_pct:g}"
 
         lines = [
             "【效率智能体建议】",
@@ -49,11 +50,11 @@ class LLMIterationEfficiencyAgent:
             f"- 当前最新节能率: {latest_saving:.2f}%",
             f"- 与目标{self.target_saving_pct:.2f}%的差距: {remaining:.2f}%",
             "- 目标是以更少迭代轮次达标，优先给出高收益且可执行的字段修改组合。",
-            "- 每轮都应推动总节能率向50%单调逼近，避免在阈值附近来回震荡。",
+            f"- 每轮都应推动总节能率向{target_text}%单调逼近，避免在阈值附近来回震荡。",
         ]
 
         if 0.0 < remaining <= 5.0:
-            lines.append("- 当前已接近目标阈值：请进入冲刺模式，减少低收益探索，优先跨越50%目标。")
+            lines.append(f"- 当前已接近目标阈值：请进入冲刺模式，减少低收益探索，优先跨越{target_text}%目标。")
 
         if len(saving_series) >= 2:
             delta = saving_series[-1] - saving_series[-2]
@@ -103,7 +104,7 @@ class LLMIterationEfficiencyAgent:
                         f"  * {key}: 平均{avg_delta:+.2f} kWh/次，累计{total_delta:+.2f} kWh（{uses}次）"
                     )
 
-        lines.append("- 为尽快达到50%目标，可适度提高有效方向的推进力度，但避免过于激进的步长。")
+        lines.append(f"- 为尽快达到{target_text}%目标，可适度提高有效方向的推进力度，但避免过于激进的步长。")
         return "\n".join(lines)
 
 
