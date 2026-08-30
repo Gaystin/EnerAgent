@@ -172,7 +172,7 @@ LLM-IDf-EnergyPlus-WorkFlow-main/
 
 - Windows。
 - Python `3.11` 或更高版本。
-- EnergyPlus `24.2`。当前程序在 `C:\EnergyPlusV24-2-0\energyplus.exe` 查找可执行文件。
+- EnergyPlus `24.2`。程序会先检查系统 `PATH`，然后自动搜索 Windows 当前可访问的所有磁盘和文件系统，定位版本匹配的 `energyplus.exe`，不要求安装在固定目录。
 - 一个可调用 OpenAI API 的 Key。
 
 IDF、IDD 和 EnergyPlus 主版本应一致。当前默认 IDD 为 `Energy+v24.2.idd`。
