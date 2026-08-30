@@ -1,29 +1,97 @@
 from __future__ import annotations
 
+import ctypes
 import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from time import perf_counter
 
 from .rules import RESULT_COPY_ATTEMPTS, SIMULATION_TIMEOUT_SECONDS, TEMP_DIRECTORY_CLEANUP_ATTEMPTS, SimulationRules
 
 
+ENERGYPLUS_IDD_VERSION = "24.2"
+_cached_energyplus_exe: str | None = None
+_energyplus_search_lock = threading.Lock()
+
+
+def _filesystem_roots() -> tuple[str, ...]:
+    """Return every mounted filesystem root currently visible to the process."""
+    if os.name != "nt":
+        return (os.path.abspath(os.sep),)
+
+    buffer_length = ctypes.windll.kernel32.GetLogicalDriveStringsW(0, None)
+    if not buffer_length:
+        return ()
+
+    buffer = ctypes.create_unicode_buffer(buffer_length)
+    ctypes.windll.kernel32.GetLogicalDriveStringsW(buffer_length, buffer)
+    return tuple(root for root in buffer[:].split("\0") if root and os.path.isdir(root))
+
+
+def _is_compatible_energyplus(exe_path: str) -> bool:
+    """Validate the executable using the version header in its bundled IDD."""
+    if not os.path.isfile(exe_path) or os.path.basename(exe_path).casefold() != "energyplus.exe":
+        return False
+
+    bundled_idd = os.path.join(os.path.dirname(exe_path), "Energy+.idd")
+    try:
+        with open(bundled_idd, "r", encoding="utf-8", errors="replace") as idd_file:
+            version_line = idd_file.readline().strip()
+    except OSError:
+        return False
+
+    return version_line == f"!IDD_Version {ENERGYPLUS_IDD_VERSION}.0"
+
+
+def _energyplus_candidates(search_roots: tuple[str, ...]):
+    """Yield EnergyPlus executables from PATH and all accessible mounted filesystems."""
+    seen_paths = set()
+    path_candidate = shutil.which("energyplus.exe")
+    if path_candidate:
+        resolved_candidate = os.path.abspath(path_candidate)
+        seen_paths.add(os.path.normcase(resolved_candidate))
+        yield resolved_candidate
+
+    for search_root in search_roots:
+        for current_dir, directory_names, file_names in os.walk(search_root, onerror=lambda _error: None):
+            directory_names.sort(key=str.casefold)
+            for file_name in file_names:
+                if file_name.casefold() != "energyplus.exe":
+                    continue
+                candidate = os.path.abspath(os.path.join(current_dir, file_name))
+                normalized_candidate = os.path.normcase(candidate)
+                if normalized_candidate not in seen_paths:
+                    seen_paths.add(normalized_candidate)
+                    yield candidate
+
+
 class SimulationRunner(SimulationRules):
     def _locate_energyplus(self):
-        """定位EnergyPlus安装"""
-        common_paths = [
-            r"C:\EnergyPlusV24-2-0",
-        ]
+        """在所有当前可访问的文件系统中定位兼容的EnergyPlus安装。"""
+        global _cached_energyplus_exe
 
-        for path in common_paths:
-            exe_path = os.path.join(path, "energyplus.exe")
-            if os.path.exists(exe_path):
-                self.logger.info(f"✓ 找到EnergyPlus: {path}")
-                return exe_path
+        with _energyplus_search_lock:
+            if _cached_energyplus_exe and _is_compatible_energyplus(_cached_energyplus_exe):
+                self.logger.info(f"✓ 找到EnergyPlus: {os.path.dirname(_cached_energyplus_exe)}")
+                return _cached_energyplus_exe
 
-        return None
+            _cached_energyplus_exe = None
+            search_roots = _filesystem_roots()
+            self.logger.info(f"正在自动查找EnergyPlus {ENERGYPLUS_IDD_VERSION}: {', '.join(search_roots)}")
+
+            for exe_path in _energyplus_candidates(search_roots):
+                if _is_compatible_energyplus(exe_path):
+                    _cached_energyplus_exe = exe_path
+                    self.logger.info(f"✓ 找到EnergyPlus: {os.path.dirname(exe_path)}")
+                    return exe_path
+
+            self.logger.error(
+                f"未在当前可访问位置找到EnergyPlus {ENERGYPLUS_IDD_VERSION}: {', '.join(search_roots)}"
+            )
+            return None
 
     def run_simulation(self, idf_path, iteration_name, workflow_id=None):
         """运行EnergyPlus模拟"""

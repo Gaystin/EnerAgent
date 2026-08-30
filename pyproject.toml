@@ -26,6 +26,9 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"eneragent.libs.mappings" = ["data/*.json"]
+
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
 testpaths = ["tests"]
@@ -39,4 +42,3 @@ target-version = "py311"
 "main_case.py" = ["E402"]
 "main_task.py" = ["E402"]
 "streamlit_app.py" = ["E402"]
-"src/eneragent/libs/mappings/object_keywords.py" = ["F601"]
