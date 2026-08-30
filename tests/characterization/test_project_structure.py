@@ -34,10 +34,9 @@ EXPECTED_FILES = {
         "__init__.py", "object_keywords.py", "field_keywords.py",
         "field_semantics.py", "intent_rules.py", "registry.py",
     },
-    "reporting": {"__init__.py", "excel.py", "plots.py", "summaries.py", "frequency.py"},
+    "reporting": {"__init__.py", "plots.py", "summaries.py"},
     "logging": {"__init__.py", "setup.py", "workflow_handler.py"},
     "web": {"__init__.py", "app.py", "runner.py", "snapshot.py", "state.py", "charts.py", "styles.py", "views.py"},
-    "batch": {"__init__.py", "common.py", "cities.py", "cases.py", "tasks.py"},
 }
 
 
@@ -61,3 +60,8 @@ def test_removed_legacy_and_standalone_analysis_paths_stay_removed() -> None:
     assert not (ROOT / "web_visualization copy.py").exists()
     assert not (ROOT / "analysis").exists()
     assert not (ROOT / "vis").exists()
+    assert not (ROOT / "main_case.py").exists()
+    assert not (ROOT / "main_task.py").exists()
+    assert not (PACKAGE / "batch").exists()
+    assert not (PACKAGE / "reporting" / "excel.py").exists()
+    assert not (PACKAGE / "reporting" / "frequency.py").exists()

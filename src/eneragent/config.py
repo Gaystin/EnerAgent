@@ -1,4 +1,4 @@
-"""Validated configuration shared by Web, Case, Task, and city runs."""
+"""Validated configuration shared by Web and workflow runs."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -32,13 +32,6 @@ class WebConfig:
     optimization_mode: str = "target"
     early_stop_target_saving_pct: float = 50.0
     auto_refresh_seconds: float = 0.5
-
-
-@dataclass(frozen=True)
-class BatchConfig:
-    run_count: int = 1
-    start_index: int = 1
-    end_index: int | None = None
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

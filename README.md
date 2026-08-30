@@ -85,9 +85,7 @@ EnerAgent 是一个面向建筑能耗优化的 Python/Streamlit 项目。它以 
 
 ```text
 LLM-IDf-EnergyPlus-WorkFlow-main/
-├─ main.py                         五 Agent 工作流框架；直接运行时进入城市批处理
-├─ main_case.py                    Case 数据集入口，转交 batch/cases.py
-├─ main_task.py                    Task 复杂度数据集入口，转交 batch/tasks.py
+├─ main.py                         五 Agent 工作流框架
 ├─ streamlit_app.py                Streamlit 唯一启动入口
 ├─ pyproject.toml                  Python 包、依赖、pytest 和 Ruff 配置
 ├─ .env.example                    本地环境变量示例，目前仅作路径配置说明
@@ -149,29 +147,22 @@ LLM-IDf-EnergyPlus-WorkFlow-main/
 │  │  ├─ field_semantics.py        字段含义及关联概念
 │  │  └─ intent_rules.py           用户意图和候选规则
 │  ├─ reporting/
-│  │  ├─ excel.py                  城市、Case、Task 的 Excel 汇总导出
 │  │  ├─ plots.py                  单工作流和并行能耗曲线
-│  │  ├─ summaries.py              每轮及最终文本汇总
-│  │  └─ frequency.py              建议对象/字段频率报表
+│  │  └─ summaries.py              每轮及最终文本汇总
 │  ├─ logging/
 │  │  ├─ setup.py                  主日志和工作流日志初始化
 │  │  └─ workflow_handler.py       并行线程日志归属和处理
-│  ├─ web/
-│  │  ├─ app.py                    Streamlit 页面入口和运行配置表单
-│  │  ├─ runner.py                 Web 后台执行与日志采集
-│  │  ├─ snapshot.py               Web 运行快照生成和读取
-│  │  ├─ state.py                  Streamlit Session State 管理
-│  │  ├─ views.py                  工作流详情及汇总视图
-│  │  ├─ charts.py                 页面曲线和图像导出
-│  │  └─ styles.py                 页面 CSS 样式
-│  └─ batch/
-│     ├─ cities.py                 多城市、多次运行批处理
-│     ├─ cases.py                  Case 中按名称、序号、区间或全量运行 IDF
-│     ├─ tasks.py                  按复杂度目录、区间或文件名运行 Task IDF
-│     └─ common.py                 批处理共用结果容器
+│  └─ web/
+│     ├─ app.py                    Streamlit 页面入口和运行配置表单
+│     ├─ runner.py                 Web 后台执行与日志采集
+│     ├─ snapshot.py               Web 运行快照生成和读取
+│     ├─ state.py                  Streamlit Session State 管理
+│     ├─ views.py                  工作流详情及汇总视图
+│     ├─ charts.py                 页面曲线和图像导出
+│     └─ styles.py                 页面 CSS 样式
 └─ tests/
    ├─ characterization/            原有 Prompt、映射、结构和方法覆盖的特征保护
-   ├─ unit/                        Agent、批处理、初始化和 Web 快照单元测试
+   ├─ unit/                        Agent、初始化和 Web 快照单元测试
    └─ integration/                 入口和模块导入集成测试
 ```
 
@@ -195,18 +186,10 @@ IDF、IDD 和 EnergyPlus 主版本应一致。当前默认 IDD 为 `Energy+v24.2
 ├─ Energy+v24.2.idd
 ├─ api_key.txt
 ├─ in_v24.2.idf
-├─ weather/
+└─ weather/
 │  ├─ Beijing.epw
 │  ├─ Shanghai.epw
 │  └─ Chicago.epw
-├─ Case/
-│  ├─ hospital.idf
-│  └─ office.idf
-└─ Task-new/
-   ├─ Task-Top/
-   ├─ Task-High/
-   ├─ Task-Medium/
-   └─ Task-Low/
 ```
 
 `api_key.txt` 中只放 API Key 本身，不要添加变量名、引号或说明，也不要提交该文件。
@@ -258,104 +241,7 @@ web/<运行时间>/
 └─ dashboard_snapshot.json        页面实时状态快照
 ```
 
-## 5. 城市批处理：`python main.py`
-
-`main.py` 定义 `EnergyPlusWorkflow`；直接运行它时，会调用 `src/eneragent/batch/cities.py`。
-
-先修改 `src/eneragent/batch/cities.py` 中 `main()` 开头的配置：
-
-```python
-IDF_PATH = "in_v24.2.idf"             # 要优化的 IDF
-IDD_PATH = "Energy+v24.2.idd"         # 匹配版本的 IDD
-API_KEY_PATH = "api_key.txt"          # API Key 文本
-WEATHER_DIR = "weather"               # EPW 文件目录
-OPTIMIZATION_MODE = "convergence"     # target 或 convergence
-TARGET_CITIES = ["Beijing"]           # 城市列表
-RUNS_PER_CITY = 1                     # 每个城市独立重复几次
-ROOT_OUTPUT_DIR = "各城市迭代结果"     # 总输出目录
-```
-
-更换或增加城市：
-
-```python
-TARGET_CITIES = ["Beijing", "Shanghai", "Guangzhou"]
-```
-
-并确保存在 `weather/Beijing.epw`、`weather/Shanghai.epw` 和 `weather/Guangzhou.epw`。然后运行：
-
-```powershell
-python .\main.py
-```
-
-每个城市、每次运行使用独立目录：
-
-```text
-各城市迭代结果/<城市>/run_01/
-├─ optimization_logs_并行_<城市>_run_01/
-├─ optimization_results_并行_<城市>_run_01/
-└─ optimization_plot_并行_<城市>_run_01/
-```
-
-还会生成单城市 Excel 和跨城市四项指标汇总 Excel。
-
-
-## 6. Case 批处理：单个、区间或全部 IDF
-
-入口：
-
-```powershell
-python .\main_case.py
-```
-
-配置位于 `src/eneragent/batch/cases.py`：
-
-```python
-IDD_PATH = "Energy+v24.2.idd"
-API_KEY_PATH = "api_key.txt"
-WEATHER_PATH = os.path.join("weather", "Chicago.epw")
-CITY_NAME = Path(WEATHER_PATH).stem
-OPTIMIZATION_MODE = "convergence"
-NUM_WORKFLOWS = 1
-MAX_ITERATIONS = None
-CASE_ROOT = "Case"
-OUTPUT_ROOT = "Case-result"
-RUN_START_INDEX = 20
-RUN_END_INDEX = 20
-RUN_TIMES_PER_IDF = 1
-```
-
-
-结果写入 `Case-result/<IDF文件名>/run<次数>/`。
-
-## 7. Task 复杂度批处理
-
-入口：
-
-```powershell
-python .\main_task.py
-```
-
-它遍历 `Task-new/` 下的复杂度目录。配置位于 `src/eneragent/batch/tasks.py`：
-
-```python
-WEATHER_PATH = os.path.join("weather", "Beijing.epw")
-CITY_NAME = Path(WEATHER_PATH).stem
-
-TARGET_TIERS = ["Task-Top", "Task-High", "Task-Medium", "Task-Low"]
-
-RANGE_BY_TIER = {
-    "Task-Top": (None, None),
-    "Task-High": (None, None),
-    "Task-Medium": (None, None),
-    "Task-Low": (None, None),
-}
-
-ONLY_IDF_STEMS = [10360, 10361, 10898]
-```
-
-输出位于 `Task-result/<复杂度>/<IDF文件名>/`。
-
-## 8. 早停模式如何选择和调整
+## 5. 早停模式如何选择和调整
 
 | 模式 | `optimization_mode` | 判断方式 |
 |---|---|---|
@@ -378,7 +264,7 @@ max_iterations_cap = 50
 - `early_stop_min_delta_pct`：每次节能率绝对变化允许的最大百分点。
 - `max_iterations_cap`：最大优化轮数，不含第 0 轮基准模拟。
 
-### 8.1 目标模式
+### 5.1 目标模式
 
 Web 直接选择“节能目标模式”并填写目标。Python 中：
 
@@ -389,7 +275,7 @@ optimizer.max_iterations_cap = 40
 optimizer.run_optimization_loop()
 ```
 
-### 8.2 收敛模式
+### 5.2 收敛模式
 
 ```python
 optimizer = EnergyPlusWorkflow(..., optimization_mode="convergence")
@@ -400,7 +286,7 @@ optimizer.run_optimization_loop(max_iterations=40)
 
 当前收敛定义：最近 `patience` 次节能率的绝对变化均不超过 `early_stop_min_delta_pct` 个百分点。
 
-### 8.3 完全关闭早停，运行固定轮数
+### 5.3 完全关闭早停，运行固定轮数
 
 ```python
 optimizer = EnergyPlusWorkflow(..., optimization_mode="convergence")
@@ -408,10 +294,10 @@ optimizer.early_stop_enabled = False
 optimizer.run_optimization_loop(max_iterations=20)
 ```
 
-这样每条工作流在没有模拟、数据或方案错误中断的情况下运行到 20 个优化轮次。Web 页面目前不提供完全关闭早停的开关，固定轮数实验应使用 Python 入口。
+这样每条工作流在没有模拟、数据或方案错误中断的情况下运行到 20 个优化轮次。Web 页面目前不提供完全关闭早停的开关，需要时可通过 Python 代码直接调用工作流。
 
 
-## 9. 输出结果说明
+## 6. 输出结果说明
 
 ### `optimization_logs_*`
 
@@ -424,7 +310,3 @@ optimizer.run_optimization_loop(max_iterations=20)
 ### `optimization_plot_*`
 
 保存单工作流能耗曲线和并行工作流对比图。
-
-### Excel 汇总
-
-城市、Case 和 Task 批处理会导出运行汇总、逐轮指标、早停信息、对象/字段频率等工作表。失败运行也会尽量写入错误信息，便于批量实验审计。

@@ -304,8 +304,3 @@ class EnergyPlusWorkflow(
             if hasattr(self._log_context, 'iteration'):
                 del self._log_context.iteration
             self._detach_workflow_thread_handler(thread_handler)
-
-if __name__ == "__main__":
-    from eneragent.batch.cities import main
-
-    main()
