@@ -76,9 +76,11 @@ class EnergyPlusWorkflow(
         target_saving_pct=50.0,
         convergence_patience=5,
         convergence_min_delta_pct=0.2,
+        auxiliary_file_paths=None,
     ):
         self.idf_path = idf_path
         self.epw_path = epw_path
+        self.auxiliary_file_paths = list(auxiliary_file_paths or [])
         self.city_name = city_name
         self.log_dir = log_dir
         self.optimization_dir = optimization_dir

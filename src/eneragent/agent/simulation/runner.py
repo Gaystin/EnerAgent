@@ -109,6 +109,8 @@ class SimulationRunner(SimulationRules):
             idf_name = os.path.splitext(os.path.basename(idf_path))[0]
             sim_idf = os.path.join(temp_run_dir, f"{idf_name}.idf")
             shutil.copy2(idf_path, sim_idf)
+            for auxiliary_path in self.auxiliary_file_paths:
+                shutil.copy2(auxiliary_path, os.path.join(temp_run_dir, os.path.basename(auxiliary_path)))
             self._ensure_sqlite_tabular_output(sim_idf)
 
             # 运行EnergyPlus

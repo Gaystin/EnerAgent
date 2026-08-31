@@ -66,4 +66,54 @@ def test_web_runner_passes_target_to_workflow_constructor(monkeypatch, tmp_path)
     runner._run_optimizer_in_thread(str(tmp_path / "snapshot.json"), config, {}, "test-api-key")
 
     assert calls["config"]["target_saving_pct"] == 30.0
+    assert calls["config"]["auxiliary_file_paths"] == []
     assert calls["max_iterations"] == 8
+
+
+def test_web_runner_marks_baseline_failure_as_error(monkeypatch, tmp_path) -> None:
+    runtime_state = {}
+    composed = {}
+
+    class FakeWorkflow:
+        def __init__(self, **kwargs):
+            self.logger = logging.getLogger("web-runner-baseline-error-test")
+            self.workflows = {"workflow_1": {"iteration_history": []}}
+
+        def run_optimization_loop(self, max_iterations):
+            pass
+
+    class FakeThread:
+        def __init__(self, **kwargs):
+            pass
+
+        def start(self):
+            pass
+
+        def join(self, timeout=None):
+            pass
+
+    def capture_snapshot(**kwargs):
+        composed.update(kwargs)
+        return {}
+
+    monkeypatch.setattr(runner, "EnergyPlusWorkflow", FakeWorkflow)
+    monkeypatch.setattr(runner.threading, "Thread", FakeThread)
+    monkeypatch.setattr(runner, "_write_snapshot", lambda *args, **kwargs: None)
+    monkeypatch.setattr(runner, "_attach_capture_handler", lambda *args, **kwargs: None)
+    monkeypatch.setattr(runner, "_compose_snapshot", capture_snapshot)
+    config = {
+        "idf_path": "input.idf",
+        "epw_path": "weather.epw",
+        "log_dir": str(tmp_path / "logs"),
+        "optimization_dir": str(tmp_path / "results"),
+        "plot_dir": str(tmp_path / "plots"),
+        "num_workflows": 1,
+        "max_iterations": 5,
+    }
+
+    runner._run_optimizer_in_thread(str(tmp_path / "snapshot.json"), config, runtime_state, "test-api-key")
+
+    assert runtime_state["status"] == "error"
+    assert "基准模拟失败" in runtime_state["error"]
+    assert composed["status"] == "error"
+    assert composed["error"] == runtime_state["error"]

@@ -283,6 +283,7 @@ def _run_optimizer_in_thread(
             target_saving_pct=float(
                 config.get("early_stop_target_total_saving_pct", DEFAULT_EARLY_STOP_TARGET_SAVING_PCT)
             ),
+            auxiliary_file_paths=list(config.get("auxiliary_file_paths", []) or []),
         )
         _suppress_console_logs(optimizer.logger)
         capture_handler = _attach_capture_handler(optimizer, capture_state, capture_lock)
@@ -296,7 +297,18 @@ def _run_optimizer_in_thread(
 
         optimizer.max_iterations_cap = int(config.get("max_iterations_cap", config.get("optimization_rounds", DEFAULT_MAX_ITERATIONS)) or DEFAULT_MAX_ITERATIONS)
         optimizer.run_optimization_loop(max_iterations=int(config["max_iterations"]))
-        runtime_state["status"] = "finished"
+        failed_baselines = [
+            workflow_id
+            for workflow_id, workflow_data in optimizer.workflows.items()
+            if not (workflow_data.get("iteration_history") or [])
+        ]
+        if failed_baselines:
+            runtime_state["status"] = "error"
+            runtime_state["error"] = (
+                f"基准模拟失败（{', '.join(failed_baselines)}）：未产生第 0 轮能耗指标，请查看基准模拟日志。"
+            )
+        else:
+            runtime_state["status"] = "finished"
         runtime_state["finished_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     except Exception as exc:
         runtime_state["status"] = "error"

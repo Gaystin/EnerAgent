@@ -64,6 +64,9 @@ def main() -> None:
                 st.session_state["show_api_key"] = not st.session_state.get("show_api_key", False)
                 st.rerun()
 
+    if snapshot.get("error"):
+        _render_notice(f"运行失败：{snapshot['error']}", kind="error")
+
     with st.container():
         if "cfg_optimization_mode" not in st.session_state:
             st.session_state["cfg_optimization_mode"] = DEFAULT_OPTIMIZATION_MODE
@@ -98,6 +101,19 @@ def main() -> None:
                 type=["epw"],
                 key="epw_uploader",
                 help="必填。上传后将自动复制到运行目录。",
+                label_visibility="collapsed",
+            )
+
+        auxiliary_label_col, auxiliary_upload_col = upload_card.columns([0.3, 0.7], gap="small", vertical_alignment="center")
+        with auxiliary_label_col:
+            st.markdown("<div class='inline-control-label'>上传附属文件</div>", unsafe_allow_html=True)
+        with auxiliary_upload_col:
+            uploaded_auxiliary_files = st.file_uploader(
+                "上传附属文件",
+                type=["csv"],
+                accept_multiple_files=True,
+                key="auxiliary_file_uploader",
+                help="可选。上传 IDF 中 Schedule:File 引用的 CSV 文件。",
                 label_visibility="collapsed",
             )
 
@@ -196,12 +212,17 @@ def main() -> None:
             upload_dir = os.path.join(run_root, "uploads")
             idf_path = _save_uploaded_file(uploaded_idf, upload_dir)
             epw_path = _save_uploaded_file(uploaded_epw, upload_dir)
+            auxiliary_file_paths = [
+                _save_uploaded_file(uploaded_file, upload_dir)
+                for uploaded_file in uploaded_auxiliary_files
+            ]
             log_dir = os.path.join(run_root, "optimization_logs_web")
             optimization_dir = os.path.join(run_root, "optimization_results_web")
             plot_dir = os.path.join(run_root, "optimization_plot_web")
             config = {
                 "idf_path": idf_path,
                 "epw_path": epw_path,
+                "auxiliary_file_paths": auxiliary_file_paths,
                 "log_dir": log_dir,
                 "optimization_dir": optimization_dir,
                 "plot_dir": plot_dir,
@@ -225,9 +246,6 @@ def main() -> None:
             page_state["selected_workflow"] = "workflow_1"
             runner_thread.start()
             st.rerun()
-
-    if snapshot.get("error"):
-        _render_notice(f"运行失败：{snapshot['error']}", kind="error")
 
     workflow_keys = _visible_workflow_ids(snapshot)
     if not workflow_keys:
