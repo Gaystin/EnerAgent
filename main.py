@@ -67,7 +67,7 @@ class EnergyPlusWorkflow(
         self,
         idf_path,
         idd_path,
-        api_key_path,
+        api_key,
         epw_path="weather.epw",
         log_dir="optimization_logs_并行",
         optimization_dir="optimization_results_并行",
@@ -97,7 +97,7 @@ class EnergyPlusWorkflow(
         self.logger.info("=" * 80)
 
         self.initialize_simulation_agent(idf_path, idd_path, epw_path)
-        self.initialize_decision_agent(idd_path, idf_path, api_key_path)
+        self.initialize_decision_agent(idd_path, idf_path, api_key)
 
         self.num_workflows = num_workflows
         self.workflows = {}
@@ -344,10 +344,11 @@ def main() -> None:
     """Run one configured EnergyPlus optimization directly from main.py."""
     mode = str(OPTIMIZATION_MODE).strip().lower()
     run_dir = _build_run_directory(datetime.now())
+    api_key = Path(API_KEY_PATH).read_text(encoding="utf-8").strip()
     optimizer = EnergyPlusWorkflow(
         idf_path=IDF_PATH,
         idd_path=IDD_PATH,
-        api_key_path=API_KEY_PATH,
+        api_key=api_key,
         epw_path=WEATHER_PATH,
         city_name=Path(WEATHER_PATH).stem,
         optimization_mode=mode,

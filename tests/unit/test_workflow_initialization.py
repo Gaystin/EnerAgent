@@ -24,7 +24,7 @@ def _build(
         return EnergyPlusWorkflow(
             idf_path="input.idf",
             idd_path="Energy+.idd",
-            api_key_path="api_key.txt",
+            api_key="test-api-key",
             epw_path="weather.epw",
             log_dir=str(tmp_path / "logs"),
             optimization_dir=str(tmp_path / "results"),

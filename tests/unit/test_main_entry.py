@@ -20,6 +20,7 @@ def test_main_runs_one_configured_workflow(monkeypatch) -> None:
     monkeypatch.setattr(main, "EnergyPlusWorkflow", FakeWorkflow)
     monkeypatch.setattr(main, "WEATHER_PATH", weather_path)
     monkeypatch.setattr(main, "_build_run_directory", lambda started_at: run_dir)
+    monkeypatch.setattr(main.Path, "read_text", lambda *args, **kwargs: "test-api-key")
 
     main.main()
 
@@ -28,7 +29,7 @@ def test_main_runs_one_configured_workflow(monkeypatch) -> None:
     assert calls["config"] == {
         "idf_path": main.IDF_PATH,
         "idd_path": main.IDD_PATH,
-        "api_key_path": main.API_KEY_PATH,
+        "api_key": "test-api-key",
         "epw_path": weather_path,
         "city_name": "Wuhan",
         "optimization_mode": "convergence",
@@ -56,6 +57,7 @@ def test_main_applies_target_saving_configuration(monkeypatch) -> None:
     monkeypatch.setattr(main, "OPTIMIZATION_MODE", "target")
     monkeypatch.setattr(main, "TARGET_SAVING_PCT", 30.0)
     monkeypatch.setattr(main, "_build_run_directory", lambda started_at: Path("Results") / "fixed-target-run")
+    monkeypatch.setattr(main.Path, "read_text", lambda *args, **kwargs: "test-api-key")
 
     main.main()
 

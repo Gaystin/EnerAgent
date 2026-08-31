@@ -247,7 +247,12 @@ def _snapshot_pump(
         except Exception as exc:
             runtime_state["last_snapshot_error"] = str(exc)
 
-def _run_optimizer_in_thread(snapshot_path: str, config: dict[str, Any], runtime_state: dict[str, Any]) -> None:
+def _run_optimizer_in_thread(
+    snapshot_path: str,
+    config: dict[str, Any],
+    runtime_state: dict[str, Any],
+    api_key: str,
+) -> None:
     capture_state: dict[str, Any] = {
         f"workflow_{index + 1}": _build_default_capture_state()
         for index in range(int(config.get("num_workflows", 2) or 2))
@@ -269,7 +274,7 @@ def _run_optimizer_in_thread(snapshot_path: str, config: dict[str, Any], runtime
         optimizer = EnergyPlusWorkflow(
             idf_path=config["idf_path"],
             idd_path=config["idd_path"],
-            api_key_path=config["api_key_path"],
+            api_key=api_key,
             epw_path=config["epw_path"],
             log_dir=config["log_dir"],
             optimization_dir=config["optimization_dir"],

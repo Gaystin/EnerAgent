@@ -106,7 +106,6 @@ def _build_empty_snapshot(config: dict[str, Any] | None = None, status: str = "i
         "config": {
             "idf_path": config.get("idf_path", "in.idf"),
             "idd_path": config.get("idd_path", DEFAULT_IDD_PATH),
-            "api_key_path": config.get("api_key_path", "api_key.txt"),
             "epw_path": config.get("epw_path", DEFAULT_EPW_PATH),
             "log_dir": config.get("log_dir", DEFAULT_LOG_DIR),
             "optimization_dir": config.get("optimization_dir"),

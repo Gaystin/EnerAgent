@@ -110,8 +110,8 @@ def _build_progressive_curve(dataframe: pd.DataFrame, workflow_id: str):
             tickColor="#516575",
             labelColor="#253946",
             titleColor="#1A2E3A",
-            labelFont="Times New Roman",
-            titleFont="Times New Roman",
+            labelFont="sans-serif",
+            titleFont="sans-serif",
         )
     )
 
@@ -157,8 +157,8 @@ def _build_total_energy_curve(dataframe: pd.DataFrame, workflow_id: str):
             tickColor="#516575",
             labelColor="#253946",
             titleColor="#1A2E3A",
-            labelFont="Times New Roman",
-            titleFont="Times New Roman",
+            labelFont="sans-serif",
+            titleFont="sans-serif",
         )
     )
 
@@ -222,8 +222,8 @@ def _build_all_workflows_progressive_curve(workflows: dict[str, dict[str, Any]])
             tickColor="#516575",
             labelColor="#253946",
             titleColor="#1A2E3A",
-            labelFont="Times New Roman",
-            titleFont="Times New Roman",
+            labelFont="sans-serif",
+            titleFont="sans-serif",
         )
     )
 
@@ -287,8 +287,8 @@ def _build_all_workflows_total_energy_curve(workflows: dict[str, dict[str, Any]]
             tickColor="#516575",
             labelColor="#253946",
             titleColor="#1A2E3A",
-            labelFont="Times New Roman",
-            titleFont="Times New Roman",
+            labelFont="sans-serif",
+            titleFont="sans-serif",
         )
     )
 
@@ -303,8 +303,7 @@ def _prepare_matplotlib():
     import matplotlib.pyplot as plt
 
     matplotlib.rcParams["axes.unicode_minus"] = False
-    matplotlib.rcParams["font.family"] = "serif"
-    matplotlib.rcParams["font.serif"] = ["Times New Roman"]
+    matplotlib.rcParams["font.family"] = "sans-serif"
     return matplotlib, plt
 
 def _export_workflow_curve_images(plot_dir: str, workflow_id: str, dataframe: pd.DataFrame) -> None:

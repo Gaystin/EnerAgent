@@ -11,11 +11,11 @@ import pandas as pd
 import streamlit as st
 
 from .charts import _build_all_workflows_progressive_curve, _build_metrics_dataframe, _build_progressive_curve, _build_total_energy_curve, _export_workflow_curve_images
-from eneragent.config import AUTO_REFRESH_SECONDS, CITY_ZH_MAP, DEFAULT_CONVERGENCE_MAX_ITERATIONS, DEFAULT_EARLY_STOP_TARGET_SAVING_PCT, DEFAULT_EPW_PATH, DEFAULT_IDD_PATH, DEFAULT_NUM_WORKFLOWS, DEFAULT_OPTIMIZATION_MODE, MODE_CONVERGENCE, MODE_TARGET, RUNTIME_DIR, WEATHER_DIR, WEB_RUNS_DIR
+from eneragent.config import AUTO_REFRESH_SECONDS, CITY_ZH_MAP, DEFAULT_CONVERGENCE_MAX_ITERATIONS, DEFAULT_EARLY_STOP_TARGET_SAVING_PCT, DEFAULT_EPW_PATH, DEFAULT_IDD_PATH, DEFAULT_MAX_ITERATIONS, DEFAULT_NUM_WORKFLOWS, DEFAULT_OPTIMIZATION_MODE, MODE_CONVERGENCE, MODE_TARGET, RUNTIME_DIR, WEATHER_DIR, WEB_RUNS_DIR
 from .runner import _run_optimizer_in_thread, _save_uploaded_file
 from .snapshot import _build_empty_snapshot, _read_snapshot, _write_snapshot
 from .state import _init_page_state, _install_summary_finish_watcher, _on_mode_button_click, _on_view_nav_click
-from .styles import _render_number_input_focus_fix, _render_style
+from .styles import _render_style
 from .views import _pick_best_iteration, _pick_iteration_payload, _render_baseline_panel, _render_html_table, _render_iteration_buttons, _render_metric_card, _render_notice, _render_plan_metrics_panel, _render_round_stats_panel, _render_runtime_hint, _render_summary_page, _render_text_panel, _render_workflow_best_section, _render_workflow_overview, _stringify_dataframe, _visible_workflow_ids
 
 __all__ = ['_list_weather_city_options', 'main']
@@ -52,7 +52,6 @@ def main() -> None:
     st.set_page_config(page_title="EnergyPlus 并行工作流可视化", layout="wide")
     _init_page_state()
     _render_style()
-    _render_number_input_focus_fix()
 
     page_state = st.session_state["web_ui_state"]
     snapshot = _read_snapshot(page_state.get("snapshot_path"), fallback=page_state.get("snapshot_cache"))
@@ -65,9 +64,31 @@ def main() -> None:
         running=running,
     )
 
-    st.title("EnerAgent")
+    title_col, api_key_col = st.columns([1.35, 0.65], gap="large", vertical_alignment="center")
+    with title_col:
+        st.title("EnerAgent")
+    with api_key_col:
+        api_key_label_col, api_key_input_col, api_key_visibility_col = st.columns([0.22, 0.58, 0.2], gap="small", vertical_alignment="center")
+        with api_key_label_col:
+            st.markdown("<div class='inline-control-label'>API Key</div>", unsafe_allow_html=True)
+        with api_key_input_col:
+            api_key = st.text_input(
+                "API Key",
+                type="default" if st.session_state.get("show_api_key", False) else "password",
+                key="api_key_input",
+                help="必填。直接粘贴可用的 API Key。",
+                label_visibility="collapsed",
+            )
+        with api_key_visibility_col:
+            if st.button(
+                "隐藏" if st.session_state.get("show_api_key", False) else "显示",
+                key="toggle_api_key_visibility",
+                width="stretch",
+            ):
+                st.session_state["show_api_key"] = not st.session_state.get("show_api_key", False)
+                st.rerun()
 
-    with st.expander("运行配置与说明", expanded=(status == "idle")):
+    with st.container():
         weather_options = _list_weather_city_options()
         weather_label_map = {item["path"]: item["label"] for item in weather_options}
         weather_paths = [item["path"] for item in weather_options]
@@ -79,16 +100,27 @@ def main() -> None:
 
         if "cfg_optimization_mode" not in st.session_state:
             st.session_state["cfg_optimization_mode"] = DEFAULT_OPTIMIZATION_MODE
-        if "cfg_max_iterations_cap" not in st.session_state:
-            st.session_state["cfg_max_iterations_cap"] = int(snapshot.get("config", {}).get("max_iterations_cap", DEFAULT_CONVERGENCE_MAX_ITERATIONS) or DEFAULT_CONVERGENCE_MAX_ITERATIONS)
-        if "cfg_early_stop_target_total_saving_pct" not in st.session_state:
-            st.session_state["cfg_early_stop_target_total_saving_pct"] = float(snapshot.get("config", {}).get("early_stop_target_total_saving_pct", DEFAULT_EARLY_STOP_TARGET_SAVING_PCT) or DEFAULT_EARLY_STOP_TARGET_SAVING_PCT)
+        if "cfg_target_max_iterations" not in st.session_state:
+            snapshot_max_iterations = int(snapshot.get("config", {}).get("max_iterations_cap", DEFAULT_MAX_ITERATIONS) or DEFAULT_MAX_ITERATIONS)
+            st.session_state["cfg_target_max_iterations"] = min(snapshot_max_iterations, DEFAULT_CONVERGENCE_MAX_ITERATIONS)
+        if "cfg_target_saving_pct" not in st.session_state:
+            st.session_state["cfg_target_saving_pct"] = float(snapshot.get("config", {}).get("early_stop_target_total_saving_pct", DEFAULT_EARLY_STOP_TARGET_SAVING_PCT) or DEFAULT_EARLY_STOP_TARGET_SAVING_PCT)
 
-        upload_col_idf, upload_col_api = st.columns(2, gap="small")
-        with upload_col_idf:
-            uploaded_idf = st.file_uploader("上传 IDF 模型文件", type=["idf"], key="idf_uploader", help="必填。上传后将自动复制到运行目录，不改动原始算法逻辑。")
-        with upload_col_api:
-            uploaded_api = st.file_uploader("上传 API Key 文本文件", type=["txt"], key="api_uploader", help="必填。内容应为可用密钥，等价于原来的 api_key.txt。")
+        upload_area, config_area = st.columns([0.9, 1.1], gap="large")
+        upload_card = upload_area.container(border=True, key="upload_config_card")
+        config_card = config_area.container(border=True, key="optimization_config_card")
+
+        idf_label_col, idf_upload_col = upload_card.columns([0.3, 0.7], gap="small", vertical_alignment="center")
+        with idf_label_col:
+            st.markdown("<div class='inline-control-label'>上传 IDF 模型文件</div>", unsafe_allow_html=True)
+        with idf_upload_col:
+            uploaded_idf = st.file_uploader(
+                "上传 IDF 模型文件",
+                type=["idf"],
+                key="idf_uploader",
+                help="必填。上传后将自动复制到运行目录，不改动原始算法逻辑。",
+                label_visibility="collapsed",
+            )
 
         mode_options = [MODE_CONVERGENCE, MODE_TARGET]
         mode_labels = {
@@ -96,37 +128,31 @@ def main() -> None:
             MODE_TARGET: "节能目标模式（按设定目标，尽快达标）",
         }
 
-        st.markdown("<div class='config-section-label'>气象与优化模式</div>", unsafe_allow_html=True)
-        weather_mode_cols = st.columns([0.9, 1.15, 1.15], gap="small")
-        with weather_mode_cols[0]:
-            weather_controls = st.columns([0.9, 1.15], gap="small")
-            with weather_controls[0]:
-                if hasattr(st, "popover"):
-                    with st.popover("选择城市气象数据", use_container_width=False):
-                        st.radio(
-                            "选择城市",
-                            options=weather_paths,
-                            format_func=lambda path: weather_label_map.get(path, path),
-                            key="cfg_epw_path",
-                        )
-                else:
-                    st.selectbox(
-                        "选择城市气象数据",
-                        options=weather_paths,
-                        format_func=lambda path: weather_label_map.get(path, path),
-                        key="cfg_epw_path",
-                    )
-            selected_epw_path = str(st.session_state.get("cfg_epw_path", default_epw_path) or default_epw_path)
-            with weather_controls[1]:
-                st.markdown(
-                    f"<div class='weather-caption-chip'>当前城市：{html.escape(weather_label_map.get(selected_epw_path, selected_epw_path))}</div>",
-                    unsafe_allow_html=True,
+        upload_card.markdown("<div class='config-section-label'>气象数据</div>", unsafe_allow_html=True)
+        weather_controls = upload_card.columns([0.85, 1.15], gap="small")
+        with weather_controls[0]:
+            with st.popover("选择城市气象数据", use_container_width=False):
+                st.radio(
+                    "选择城市",
+                    options=weather_paths,
+                    format_func=lambda path: weather_label_map.get(path, path),
+                    key="cfg_epw_path",
                 )
+        selected_epw_path = str(st.session_state.get("cfg_epw_path", default_epw_path) or default_epw_path)
+        with weather_controls[1]:
+            st.markdown(
+                f"<div class='weather-caption-chip'>当前城市：{html.escape(weather_label_map.get(selected_epw_path, selected_epw_path))}</div>",
+                unsafe_allow_html=True,
+            )
+
+        config_card.markdown("### 优化配置")
+        config_card.markdown("<div class='config-section-label'>优化模式</div>", unsafe_allow_html=True)
+        mode_cols = config_card.columns(2, gap="small")
 
         for idx, mode in enumerate(mode_options):
             is_mode_active = st.session_state.get("cfg_optimization_mode", DEFAULT_OPTIMIZATION_MODE) == mode
             mode_button_label = f"▶ {mode_labels.get(mode, mode)}" if is_mode_active else mode_labels.get(mode, mode)
-            with weather_mode_cols[idx + 1]:
+            with mode_cols[idx]:
                 st.button(
                     mode_button_label,
                     key=f"cfg_mode_btn_{mode}",
@@ -136,48 +162,59 @@ def main() -> None:
                 )
         selected_optimization_mode = str(st.session_state.get("cfg_optimization_mode", DEFAULT_OPTIMIZATION_MODE) or DEFAULT_OPTIMIZATION_MODE)
 
-        if "cfg_last_mode_for_defaults" not in st.session_state:
-            st.session_state["cfg_last_mode_for_defaults"] = selected_optimization_mode
-        if st.session_state["cfg_last_mode_for_defaults"] != selected_optimization_mode:
-            if selected_optimization_mode == MODE_CONVERGENCE:
-                st.session_state["cfg_max_iterations_cap"] = DEFAULT_CONVERGENCE_MAX_ITERATIONS
-            else:
-                st.session_state["cfg_early_stop_target_total_saving_pct"] = DEFAULT_EARLY_STOP_TARGET_SAVING_PCT
-            st.session_state["cfg_last_mode_for_defaults"] = selected_optimization_mode
+        if selected_optimization_mode == MODE_TARGET:
+            config_card.markdown("<div class='config-section-label'>节能目标参数</div>", unsafe_allow_html=True)
+            target_iteration_col, target_saving_col = config_card.columns(2, gap="large")
+            with target_iteration_col:
+                max_iterations_cap = st.slider(
+                    "最大优化迭代轮次",
+                    min_value=1,
+                    max_value=DEFAULT_CONVERGENCE_MAX_ITERATIONS,
+                    step=1,
+                    key="cfg_target_max_iterations",
+                )
+            with target_saving_col:
+                early_stop_target_total_saving_pct = st.slider(
+                    "最大节能幅度目标（%）",
+                    min_value=0.0,
+                    max_value=100.0,
+                    step=0.5,
+                    key="cfg_target_saving_pct",
+                )
+        else:
+            max_iterations_cap = DEFAULT_CONVERGENCE_MAX_ITERATIONS
+            early_stop_target_total_saving_pct = DEFAULT_EARLY_STOP_TARGET_SAVING_PCT
 
-        st.markdown("<div class='config-section-label'>参数与启动</div>", unsafe_allow_html=True)
-        col_cfg_1, col_cfg_2, col_cfg_3, col_start = st.columns([1, 1, 1, 0.9], gap="small")
-        with col_cfg_1:
-            num_workflows = st.number_input(
-                "并行工作流数量：",
-                min_value=1,
-                value=int(snapshot.get("config", {}).get("num_workflows", DEFAULT_NUM_WORKFLOWS) or DEFAULT_NUM_WORKFLOWS),
-                step=1,
-                key="cfg_num_workflows",
-                width="stretch",
-            )
-        with col_cfg_2:
-            max_iterations_cap = st.number_input(
-                "最大优化迭代轮次：",
-                min_value=1,
-                step=1,
-                key="cfg_max_iterations_cap",
-                width="stretch",
-            )
-        with col_cfg_3:
-            early_stop_target_total_saving_pct = st.number_input(
-                "最大节能幅度目标(%)：",
-                min_value=0.1,
-                max_value=99.9,
-                step=0.5,
-                format="%.1f",
-                key="cfg_early_stop_target_total_saving_pct",
-                disabled=(selected_optimization_mode == MODE_CONVERGENCE),
-                width="stretch",
-            )
+        status_map = {"idle": "未运行", "starting": "准备中", "running": "运行中", "finished": "已完成", "error": "异常中断"}
+        run_card = st.container(border=True)
+        workflow_col, execution_col = run_card.columns([1, 3], gap="large")
+        with workflow_col:
+            workflow_label_col, workflow_input_col = st.columns([0.62, 0.38], gap="small", vertical_alignment="center")
+            with workflow_label_col:
+                st.markdown("<div class='inline-control-label'>并行工作流数量</div>", unsafe_allow_html=True)
+            with workflow_input_col:
+                num_workflows = st.number_input(
+                    "并行工作流数量",
+                    min_value=1,
+                    value=int(snapshot.get("config", {}).get("num_workflows", DEFAULT_NUM_WORKFLOWS) or DEFAULT_NUM_WORKFLOWS),
+                    step=1,
+                    key="cfg_num_workflows",
+                    width="stretch",
+                    label_visibility="collapsed",
+                )
 
-        start_disabled = running or (page_state.get("runner_thread") is not None and page_state["runner_thread"].is_alive())
-        with col_start:
+        with execution_col:
+            status_col_1, status_col_2, status_col_3, status_col_4 = st.columns(4, gap="small")
+            with status_col_1:
+                _render_metric_card("当前状态", status_map.get(status, status))
+            with status_col_2:
+                _render_metric_card("开始时间", str(snapshot.get("started_at") or "-"))
+            with status_col_3:
+                _render_metric_card("结束时间", str(snapshot.get("finished_at") or "-"))
+            with status_col_4:
+                _render_metric_card("当前工作流数", str(num_workflows))
+
+            start_disabled = running or (page_state.get("runner_thread") is not None and page_state["runner_thread"].is_alive())
             start_clicked = st.button(
                 "启动并行优化与可视化",
                 type="primary",
@@ -186,8 +223,8 @@ def main() -> None:
             )
 
         if start_clicked:
-            if not uploaded_idf or not uploaded_api:
-                _render_notice("请先上传 IDF 文件和 API Key 文件。", kind="error")
+            if not uploaded_idf or not api_key.strip():
+                _render_notice("请先上传 IDF 文件并输入 API Key。", kind="error")
                 return
 
             os.makedirs(RUNTIME_DIR, exist_ok=True)
@@ -196,14 +233,12 @@ def main() -> None:
             snapshot_path = os.path.join(run_root, "dashboard_snapshot.json")
             upload_dir = os.path.join(run_root, "uploads")
             idf_path = _save_uploaded_file(uploaded_idf, upload_dir)
-            api_key_path = _save_uploaded_file(uploaded_api, upload_dir)
             log_dir = os.path.join(run_root, "optimization_logs_web")
             optimization_dir = os.path.join(run_root, "optimization_results_web")
             plot_dir = os.path.join(run_root, "optimization_plot_web")
             config = {
                 "idf_path": idf_path,
                 "idd_path": DEFAULT_IDD_PATH,
-                "api_key_path": api_key_path,
                 "epw_path": selected_epw_path,
                 "log_dir": log_dir,
                 "optimization_dir": optimization_dir,
@@ -219,7 +254,7 @@ def main() -> None:
             _write_snapshot(snapshot_path, _build_empty_snapshot(config=config, status="starting"))
             runner_thread = threading.Thread(
                 target=_run_optimizer_in_thread,
-                args=(snapshot_path, config, runtime_state),
+                args=(snapshot_path, config, runtime_state, api_key.strip()),
                 daemon=True,
             )
             page_state["snapshot_path"] = snapshot_path
@@ -229,25 +264,12 @@ def main() -> None:
             runner_thread.start()
             st.rerun()
 
-    top1, top2, top3, top4 = st.columns(4)
-    status_map = {"idle": "未运行", "starting": "准备中", "running": "运行中", "finished": "已完成", "error": "异常中断"}
-    with top1:
-        _render_metric_card("当前状态", status_map.get(status, status))
-    with top2:
-        _render_metric_card("开始时间", str(snapshot.get("started_at") or "-"))
-    with top3:
-        _render_metric_card("结束时间", str(snapshot.get("finished_at") or "-"))
-    with top4:
-        _render_metric_card("当前工作流数", str(snapshot.get("config", {}).get("num_workflows", 0)))
-
     if snapshot.get("error"):
         _render_notice(f"运行失败：{snapshot['error']}", kind="error")
 
-    st.markdown("### 工作流总览")
-    _render_workflow_overview(snapshot)
-
     workflow_keys = _visible_workflow_ids(snapshot)
     if not workflow_keys:
+        st.markdown("### 工作流总览")
         _render_notice("点击上方按钮后，页面会实时显示每条工作流的推理过程、修改摘要、进度和能耗曲线。")
         return
 
@@ -262,19 +284,20 @@ def main() -> None:
     if page_state.get("selected_view") not in view_options:
         page_state["selected_view"] = workflow_keys[0]
 
-    nav_cols = st.columns(len(view_options))
-    for idx, view_name in enumerate(view_options):
-        label = "汇总" if view_name == "summary" else f"工作流{view_name.split('_')[-1]}"
-        is_active = page_state.get("selected_view") == view_name
-        button_label = f"▶ {label}" if is_active else label
-        with nav_cols[idx]:
-            st.button(
-                button_label,
-                key=f"view_nav_{view_name}",
-                width="stretch",
-                on_click=_on_view_nav_click,
-                args=(view_name, workflow_keys[0]),
-            )
+    overview_title_col, summary_nav_col = st.columns([4, 1], gap="small", vertical_alignment="bottom")
+    with overview_title_col:
+        st.markdown("### 工作流总览")
+    with summary_nav_col:
+        summary_is_active = page_state.get("selected_view") == "summary"
+        st.button(
+            "▶ 汇总" if summary_is_active else "汇总",
+            key="view_nav_summary",
+            width="stretch",
+            on_click=_on_view_nav_click,
+            args=("summary", workflow_keys[0]),
+        )
+
+    _render_workflow_overview(snapshot, selected_view=str(page_state.get("selected_view")))
 
     # ── 缓存预热 ────────────────────────────────────────────────────────────
     # 每次刷新都以精简格式预先计算汇总图（仅数值字段，哈希极快），

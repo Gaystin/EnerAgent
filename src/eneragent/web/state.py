@@ -20,7 +20,6 @@ def _init_page_state() -> None:
             "selected_view": "workflow_1",
             "runtime_state": None,
             "uploaded_idf": None,
-            "uploaded_api": None,
             "last_ui_action_ts": 0.0,
             "auto_summary_marker": None,
             "summary_live_marker": None,

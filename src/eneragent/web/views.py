@@ -11,16 +11,18 @@ import streamlit as st
 from .charts import _build_all_workflows_progressive_curve, _build_all_workflows_total_energy_curve, _export_summary_curve_images, _render_summary_curve_header, _render_summary_total_energy_curve_header
 from eneragent.config import DEFAULT_MAX_ITERATIONS, DEFAULT_NUM_WORKFLOWS
 from .snapshot import _extract_parallel_curve_saved_line, _fallback_global_summary_log, _format_reasoning_lines, _normalize_timestamp_log_lines, _prepare_parameter_details_for_view, _render_timestamp_log_block, _replace_last_curve_saved_line, _split_timestamp_log_lines, _strip_log_prefix
+from .state import _on_view_nav_click
 
 __all__ = ['_render_workflow_overview', '_render_text_panel', '_render_workflow_best_section', '_render_summary_page', '_render_iteration_buttons', '_render_plan_metrics_panel', '_render_round_stats_panel', '_render_baseline_panel', '_pick_iteration_payload', '_render_runtime_hint']
 
-def _render_workflow_overview(snapshot: dict[str, Any]) -> None:
+def _render_workflow_overview(snapshot: dict[str, Any], selected_view: str) -> None:
     cards = []
     workflows = snapshot.get("workflows") or {}
+    workflow_ids = _visible_workflow_ids(snapshot)
     snapshot_status = str(snapshot.get("status", "idle") or "idle")
     is_running = snapshot_status in {"running", "starting"}
     complete_keywords = ("优化完成", "并行优化循环完成", "优化完成汇总")
-    for workflow_id in _visible_workflow_ids(snapshot):
+    for workflow_id in workflow_ids:
         workflow = workflows.get(workflow_id, {})
         current_iteration = int(workflow.get("current_iteration", 0) or 0)
         max_iterations = int(workflow.get("max_iterations", 0) or 0)
@@ -44,8 +46,8 @@ def _render_workflow_overview(snapshot: dict[str, Any]) -> None:
             status_label = "运行中"
             badge_class = "badge-running"
 
-        cards.append(
-            f"<div class='workflow-chip'>"
+        card_html = (
+            f"<div class='workflow-card-body'>"
             f"<div style='display:flex;justify-content:space-between;align-items:center'>"
             f"<strong>{workflow_id}</strong>"
             f"<span class='workflow-status-badge {badge_class}'>{html.escape(status_label)}</span>"
@@ -53,8 +55,23 @@ def _render_workflow_overview(snapshot: dict[str, Any]) -> None:
             f"<div>进度：第 {current_iteration}/{max_iterations} 轮</div>"
             f"<div>完成度：{progress_pct}%</div></div>"
         )
+        cards.append((workflow_id, card_html))
     if cards:
-        st.markdown(f"<div class='workflow-chip-row'>{''.join(cards)}</div>", unsafe_allow_html=True)
+        overview_cols = st.columns(len(cards), gap="small")
+        for overview_col, (workflow_id, card_html) in zip(overview_cols, cards):
+            workflow_card = overview_col.container(border=True)
+            workflow_card.markdown(card_html, unsafe_allow_html=True)
+            button_col = workflow_card.columns([5, 1], gap="small")[1]
+            with button_col:
+                st.button(
+                    "↗",
+                    key=f"view_nav_{workflow_id}",
+                    help=f"查看 {workflow_id}",
+                    type="primary" if selected_view == workflow_id else "secondary",
+                    width="stretch",
+                    on_click=_on_view_nav_click,
+                    args=(workflow_id, workflow_ids[0]),
+                )
 
 def _render_text_panel(
     title: str,
@@ -534,8 +551,8 @@ def _stringify_dataframe(dataframe: pd.DataFrame) -> pd.DataFrame:
 def _left_align_dataframe(dataframe: pd.DataFrame):
     return dataframe.style.hide(axis="index").set_properties(**{"text-align": "left"}).set_table_styles(
         [
-            {"selector": "th", "props": [("text-align", "left"), ("font-size", "20px"), ("font-weight", "800"), ("color", "#1F2F36")]},
-            {"selector": "td", "props": [("text-align", "left"), ("font-size", "19px"), ("font-weight", "800"), ("color", "#1F2F36")]},
+            {"selector": "th", "props": [("text-align", "left"), ("font-size", "13px"), ("font-weight", "500"), ("color", "#69777E")]},
+            {"selector": "td", "props": [("text-align", "left"), ("font-size", "13px"), ("font-weight", "400"), ("color", "#26343B")]},
         ]
     )
 

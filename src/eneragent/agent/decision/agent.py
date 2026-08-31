@@ -521,7 +521,7 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
 
         self.logger.info("="*100 + "\n")
 
-    def initialize_decision_agent(self, idd_path: str, idf_path: str, api_key_path: str) -> None:
+    def initialize_decision_agent(self, idd_path: str, idf_path: str, api_key: str) -> None:
         try:
             self.knowledge_base = EnergyPlusKnowledgeBase(idd_path, idf_path)
             self.logger.info("✓ 知识库加载成功")
@@ -530,9 +530,7 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
             self.knowledge_base = None
 
         try:
-            with open(api_key_path, "r", encoding="utf-8") as api_file:
-                api_key = api_file.read().strip()
-            self.client = OpenAI(api_key=api_key)
+            self.client = OpenAI(api_key=api_key.strip())
             self.logger.info("✓ OpenAI客户端初始化成功")
         except Exception as exc:
             self.logger.error(f"初始化OpenAI失败: {exc}")

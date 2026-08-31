@@ -52,7 +52,7 @@ def test_web_runner_passes_target_to_workflow_constructor(monkeypatch, tmp_path)
     config = {
         "idf_path": "input.idf",
         "idd_path": "Energy+.idd",
-        "api_key_path": "api_key.txt",
+        "api_key": "test-api-key",
         "epw_path": "weather.epw",
         "log_dir": str(tmp_path / "logs"),
         "optimization_dir": str(tmp_path / "results"),
@@ -64,7 +64,7 @@ def test_web_runner_passes_target_to_workflow_constructor(monkeypatch, tmp_path)
         "max_iterations_cap": 8,
     }
 
-    runner._run_optimizer_in_thread(str(tmp_path / "snapshot.json"), config, {})
+    runner._run_optimizer_in_thread(str(tmp_path / "snapshot.json"), config, {}, "test-api-key")
 
     assert calls["config"]["target_saving_pct"] == 30.0
     assert calls["max_iterations"] == 8

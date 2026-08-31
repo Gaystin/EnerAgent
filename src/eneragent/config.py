@@ -11,7 +11,7 @@ import re
 class OptimizationConfig:
     idf_path: Path
     idd_path: Path
-    api_key_path: Path
+    api_key: str
     epw_path: Path
     log_dir: Path
     optimization_dir: Path
