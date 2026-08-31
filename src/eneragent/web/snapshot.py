@@ -14,7 +14,7 @@ from typing import Any
 import streamlit as st
 
 from main import EnergyPlusWorkflow
-from eneragent.config import CURRENT_DIR, DEFAULT_EARLY_STOP_TARGET_SAVING_PCT, DEFAULT_EPW_PATH, DEFAULT_IDD_PATH, DEFAULT_LOG_DIR, DEFAULT_OPTIMIZATION_MODE, LOG_LINE_START_REGEX, PERCENT_REGEX
+from eneragent.config import CURRENT_DIR, DEFAULT_EARLY_STOP_TARGET_SAVING_PCT, DEFAULT_EPW_PATH, DEFAULT_LOG_DIR, DEFAULT_OPTIMIZATION_MODE, LOG_LINE_START_REGEX, PERCENT_REGEX
 
 __all__ = ['_real_to_display_iteration', '_real_to_display_max_iterations', '_build_default_capture_state', '_build_global_capture_state', '_build_empty_snapshot', '_write_snapshot', '_read_snapshot', '_fallback_global_summary_log', '_clean_summary_lines', '_format_reasoning_lines', '_upsert_iteration_payload', '_short_status', '_strip_log_prefix', '_normalize_timestamp_log_lines', '_split_timestamp_log_lines', '_format_record_lines', '_clean_parameter_detail_lines', '_prepare_parameter_details_for_view', '_extract_parallel_curve_saved_line', '_replace_last_curve_saved_line', '_build_timestamp_log_html', '_render_timestamp_log_block', '_extract_int_after_label', '_parse_plan_metrics_line', '_simplify_iteration_history', '_compose_snapshot']
 
@@ -105,7 +105,6 @@ def _build_empty_snapshot(config: dict[str, Any] | None = None, status: str = "i
         "updated_at": None,
         "config": {
             "idf_path": config.get("idf_path", "in.idf"),
-            "idd_path": config.get("idd_path", DEFAULT_IDD_PATH),
             "epw_path": config.get("epw_path", DEFAULT_EPW_PATH),
             "log_dir": config.get("log_dir", DEFAULT_LOG_DIR),
             "optimization_dir": config.get("optimization_dir"),

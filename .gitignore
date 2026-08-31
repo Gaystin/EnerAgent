@@ -1,12 +1,37 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
 /api_key.txt
-/Energy+v24.2.idd
-/in_v24.2.idf
-/weather
-/web
-/Results
-/pyrightconfig.json
+
+# Python caches and build output
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+.coverage.*
+htmlcov/
 *.egg-info/
+build/
+dist/
+
+# Virtual environments and local package caches
+.venv/
+venv/
+.uv-cache/
+
+# EnerAgent local inputs and runtime output
+/in_v24.2.idf
+/weather/
+/.web_runtime/
+/web/
+/Results/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

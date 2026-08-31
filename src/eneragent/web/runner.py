@@ -273,7 +273,6 @@ def _run_optimizer_in_thread(
     try:
         optimizer = EnergyPlusWorkflow(
             idf_path=config["idf_path"],
-            idd_path=config["idd_path"],
             api_key=api_key,
             epw_path=config["epw_path"],
             log_dir=config["log_dir"],

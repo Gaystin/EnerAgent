@@ -15,15 +15,17 @@ def _build(
     convergence_patience: int = 5,
     convergence_min_delta_pct: float = 0.2,
 ) -> EnergyPlusWorkflow:
+    def initialize_simulation(workflow, idf_path, epw_path):
+        workflow.idd_path = "Energy+.idd"
+
     with (
         patch.object(LoggingSetup, "_setup_logging", return_value=logging.getLogger(f"init-{mode}")),
         patch.object(LoggingSetup, "_setup_workflow_logger", return_value=logging.getLogger(f"workflow-{mode}")),
-        patch.object(SimulationAgent, "initialize_simulation_agent", return_value=None),
+        patch.object(SimulationAgent, "initialize_simulation_agent", new=initialize_simulation),
         patch.object(DecisionAgent, "initialize_decision_agent", return_value=None),
     ):
         return EnergyPlusWorkflow(
             idf_path="input.idf",
-            idd_path="Energy+.idd",
             api_key="test-api-key",
             epw_path="weather.epw",
             log_dir=str(tmp_path / "logs"),

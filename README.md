@@ -7,7 +7,7 @@ EnerAgent 是一个面向建筑能耗优化的 Python/Streamlit 项目。它以 
 一次完整运行由五个 Agent 协作完成：
 
 ```text
-输入 IDF + IDD + EPW + API Key
+输入 IDF + EPW + API Key（IDD 由 EnergyPlus 安装目录提供）
               │
               ▼
       Simulation Agent ── 第 0 轮基准模拟并提取能耗指标
@@ -88,7 +88,7 @@ LLM-IDf-EnergyPlus-WorkFlow-main/
 ├─ main.py                         五 Agent 工作流框架
 ├─ streamlit_app.py                Streamlit 唯一启动入口
 ├─ pyproject.toml                  Python 包、依赖、pytest 和 Ruff 配置
-├─ .env.example                    本地环境变量示例，目前仅作路径配置说明
+├─ .env.example                    本地配置方式与 EnergyPlus 定位说明
 ├─ .gitignore                      不提交密钥、天气、模型和运行结果
 ├─ src/eneragent/
 │  ├─ config.py                    Web 默认值、路径、模式名和公共配置数据类
@@ -172,10 +172,10 @@ LLM-IDf-EnergyPlus-WorkFlow-main/
 
 - Windows。
 - Python `3.11` 或更高版本。
-- EnergyPlus `24.2`。程序会先检查系统 `PATH`，然后自动搜索 Windows 当前可访问的所有磁盘和文件系统，定位版本匹配的 `energyplus.exe`，不要求安装在固定目录。
+- EnergyPlus `24.2`。程序优先检查各磁盘根目录下的 `EnergyPlusV24-2-0/energyplus.exe`，然后检查系统 `PATH`。
 - 一个可调用 OpenAI API 的 Key。
 
-IDF、IDD 和 EnergyPlus 主版本应一致。当前默认 IDD 为 `Energy+v24.2.idd`。
+IDF 和 EnergyPlus 主版本应一致。程序使用自动定位到的 EnergyPlus 安装目录中的 `Energy+.idd`。
 
 ### 3.2 输入文件布局
 
@@ -183,7 +183,6 @@ IDF、IDD 和 EnergyPlus 主版本应一致。当前默认 IDD 为 `Energy+v24.2
 
 ```text
 项目根目录/
-├─ Energy+v24.2.idd
 ├─ api_key.txt
 ├─ in_v24.2.idf
 └─ weather/
@@ -192,7 +191,9 @@ IDF、IDD 和 EnergyPlus 主版本应一致。当前默认 IDD 为 `Energy+v24.2
 │  └─ Chicago.epw
 ```
 
-`api_key.txt` 中只放 API Key 本身，不要添加变量名、引号或说明，也不要提交该文件。
+`api_key.txt` 仅供直接运行 `main.py` 使用，其中只放 API Key 本身，不要添加变量名、引号或说明，也不要提交该文件。Web 端直接在页面输入 API Key，不会将它写入运行目录。
+
+`.env.example` 只说明当前的本地配置方式；项目目前不会自动读取 `.env` 文件。
 
 ### 3.3 安装依赖
 
@@ -215,7 +216,7 @@ python -m pip install -e .
 
 ### 4.1 直接运行 `main.py`
 
-在 `main.py` 顶部的“Direct single-run configuration”中设置 IDF、IDD、API Key、气象文件、优化模式、工作流条数、最大迭代次数和目标节能幅度，然后运行：
+在 `main.py` 顶部的“Direct single-run configuration”中设置 IDF、API Key 文件、EPW 气象文件、优化模式、工作流条数、最大迭代次数和目标节能幅度，然后运行：
 
 ```powershell
 python .\main.py
@@ -251,8 +252,8 @@ python -m streamlit run .\streamlit_app.py
 浏览器打开 Streamlit 给出的地址，在“运行配置与说明”中：
 
 1. 上传要优化的 `.idf` 文件。
-2. 上传包含 API Key 的 `.txt` 文件。
-3. 选择城市气象文件。页面自动列出 `weather/` 中的所有 `.epw`。
+2. 上传与模型匹配的 `.epw` 气象文件。
+3. 在页面顶部输入 API Key。
 4. 选择“早停收敛模式”或“节能目标模式”。
 5. 设置最大优化迭代轮次。
 6. 设置并行工作流数量。
@@ -263,7 +264,7 @@ Web 端使用自己的运行目录，不写入 `Results/`。运行时间精确�
 
 ```text
 web/<YYYYMMDD_HHMMSS_微秒>/
-├─ uploads/                       本次上传的 IDF 和 Key 文本
+├─ uploads/                       本次上传的 IDF 和 EPW
 ├─ optimization_logs_web/        日志
 ├─ optimization_results_web/     各工作流、各轮模拟结果和修改后 IDF
 ├─ optimization_plot_web/        曲线图

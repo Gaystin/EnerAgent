@@ -51,7 +51,6 @@ def test_web_runner_passes_target_to_workflow_constructor(monkeypatch, tmp_path)
     monkeypatch.setattr(runner, "_compose_snapshot", lambda **kwargs: {})
     config = {
         "idf_path": "input.idf",
-        "idd_path": "Energy+.idd",
         "api_key": "test-api-key",
         "epw_path": "weather.epw",
         "log_dir": str(tmp_path / "logs"),

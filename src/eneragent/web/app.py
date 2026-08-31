@@ -11,42 +11,18 @@ import pandas as pd
 import streamlit as st
 
 from .charts import _build_all_workflows_progressive_curve, _build_metrics_dataframe, _build_progressive_curve, _build_total_energy_curve, _export_workflow_curve_images
-from eneragent.config import AUTO_REFRESH_SECONDS, CITY_ZH_MAP, DEFAULT_CONVERGENCE_MAX_ITERATIONS, DEFAULT_EARLY_STOP_TARGET_SAVING_PCT, DEFAULT_EPW_PATH, DEFAULT_IDD_PATH, DEFAULT_MAX_ITERATIONS, DEFAULT_NUM_WORKFLOWS, DEFAULT_OPTIMIZATION_MODE, MODE_CONVERGENCE, MODE_TARGET, RUNTIME_DIR, WEATHER_DIR, WEB_RUNS_DIR
+from eneragent.config import AUTO_REFRESH_SECONDS, DEFAULT_CONVERGENCE_MAX_ITERATIONS, DEFAULT_EARLY_STOP_TARGET_SAVING_PCT, DEFAULT_MAX_ITERATIONS, DEFAULT_NUM_WORKFLOWS, DEFAULT_OPTIMIZATION_MODE, MODE_CONVERGENCE, MODE_TARGET, RUNTIME_DIR, WEB_RUNS_DIR
 from .runner import _run_optimizer_in_thread, _save_uploaded_file
 from .snapshot import _build_empty_snapshot, _read_snapshot, _write_snapshot
 from .state import _init_page_state, _install_summary_finish_watcher, _on_mode_button_click, _on_view_nav_click
 from .styles import _render_style
 from .views import _pick_best_iteration, _pick_iteration_payload, _render_baseline_panel, _render_html_table, _render_iteration_buttons, _render_metric_card, _render_notice, _render_plan_metrics_panel, _render_round_stats_panel, _render_runtime_hint, _render_summary_page, _render_text_panel, _render_workflow_best_section, _render_workflow_overview, _stringify_dataframe, _visible_workflow_ids
 
-__all__ = ['_list_weather_city_options', 'main']
+__all__ = ['main']
 
 
 def _build_web_run_id(started_at: datetime) -> str:
     return started_at.strftime("%Y%m%d_%H%M%S_%f")
-
-@st.cache_data(show_spinner=False, max_entries=8)
-def _list_weather_city_options() -> list[dict[str, str]]:
-    options: list[dict[str, str]] = []
-    if os.path.isdir(WEATHER_DIR):
-        for filename in sorted(os.listdir(WEATHER_DIR)):
-            if not filename.lower().endswith(".epw"):
-                continue
-            stem = os.path.splitext(filename)[0]
-            city_key = stem.strip().lower()
-            city_zh = CITY_ZH_MAP.get(city_key)
-            if not city_zh:
-                # 兜底：未命中字典时，仍展示文件名，避免不可选。
-                city_zh = stem
-            options.append(
-                {
-                    "label": f"{city_zh} ({stem})",
-                    "path": os.path.join(WEATHER_DIR, filename),
-                }
-            )
-
-    if not options:
-        options.append({"label": "默认天气文件", "path": DEFAULT_EPW_PATH})
-    return options
 
 def main() -> None:
     st.set_page_config(page_title="EnergyPlus 并行工作流可视化", layout="wide")
@@ -89,15 +65,6 @@ def main() -> None:
                 st.rerun()
 
     with st.container():
-        weather_options = _list_weather_city_options()
-        weather_label_map = {item["path"]: item["label"] for item in weather_options}
-        weather_paths = [item["path"] for item in weather_options]
-        default_epw_path = str(snapshot.get("config", {}).get("epw_path", weather_paths[0]) or weather_paths[0])
-        if default_epw_path not in weather_label_map:
-            default_epw_path = weather_paths[0]
-        if st.session_state.get("cfg_epw_path") not in weather_label_map:
-            st.session_state["cfg_epw_path"] = default_epw_path
-
         if "cfg_optimization_mode" not in st.session_state:
             st.session_state["cfg_optimization_mode"] = DEFAULT_OPTIMIZATION_MODE
         if "cfg_target_max_iterations" not in st.session_state:
@@ -122,28 +89,23 @@ def main() -> None:
                 label_visibility="collapsed",
             )
 
+        epw_label_col, epw_upload_col = upload_card.columns([0.3, 0.7], gap="small", vertical_alignment="center")
+        with epw_label_col:
+            st.markdown("<div class='inline-control-label'>上传 EPW 气象文件</div>", unsafe_allow_html=True)
+        with epw_upload_col:
+            uploaded_epw = st.file_uploader(
+                "上传 EPW 气象文件",
+                type=["epw"],
+                key="epw_uploader",
+                help="必填。上传后将自动复制到运行目录。",
+                label_visibility="collapsed",
+            )
+
         mode_options = [MODE_CONVERGENCE, MODE_TARGET]
         mode_labels = {
             MODE_CONVERGENCE: "早停收敛模式（最多 40 轮，不限节能目标）",
             MODE_TARGET: "节能目标模式（按设定目标，尽快达标）",
         }
-
-        upload_card.markdown("<div class='config-section-label'>气象数据</div>", unsafe_allow_html=True)
-        weather_controls = upload_card.columns([0.85, 1.15], gap="small")
-        with weather_controls[0]:
-            with st.popover("选择城市气象数据", use_container_width=False):
-                st.radio(
-                    "选择城市",
-                    options=weather_paths,
-                    format_func=lambda path: weather_label_map.get(path, path),
-                    key="cfg_epw_path",
-                )
-        selected_epw_path = str(st.session_state.get("cfg_epw_path", default_epw_path) or default_epw_path)
-        with weather_controls[1]:
-            st.markdown(
-                f"<div class='weather-caption-chip'>当前城市：{html.escape(weather_label_map.get(selected_epw_path, selected_epw_path))}</div>",
-                unsafe_allow_html=True,
-            )
 
         config_card.markdown("### 优化配置")
         config_card.markdown("<div class='config-section-label'>优化模式</div>", unsafe_allow_html=True)
@@ -223,8 +185,8 @@ def main() -> None:
             )
 
         if start_clicked:
-            if not uploaded_idf or not api_key.strip():
-                _render_notice("请先上传 IDF 文件并输入 API Key。", kind="error")
+            if not uploaded_idf or not uploaded_epw or not api_key.strip():
+                _render_notice("请先上传 IDF 和 EPW 文件，并输入 API Key。", kind="error")
                 return
 
             os.makedirs(RUNTIME_DIR, exist_ok=True)
@@ -233,13 +195,13 @@ def main() -> None:
             snapshot_path = os.path.join(run_root, "dashboard_snapshot.json")
             upload_dir = os.path.join(run_root, "uploads")
             idf_path = _save_uploaded_file(uploaded_idf, upload_dir)
+            epw_path = _save_uploaded_file(uploaded_epw, upload_dir)
             log_dir = os.path.join(run_root, "optimization_logs_web")
             optimization_dir = os.path.join(run_root, "optimization_results_web")
             plot_dir = os.path.join(run_root, "optimization_plot_web")
             config = {
                 "idf_path": idf_path,
-                "idd_path": DEFAULT_IDD_PATH,
-                "epw_path": selected_epw_path,
+                "epw_path": epw_path,
                 "log_dir": log_dir,
                 "optimization_dir": optimization_dir,
                 "plot_dir": plot_dir,
@@ -438,7 +400,7 @@ def main() -> None:
                 <div></div>
                 <div class='chart-shell-title'>{html.escape(selected_workflow)} 总建筑能耗迭代曲线</div>
                 <div class='chart-shell-legend'>
-                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line' style='border-top: 3px solid #2A9D8F;'></span>总建筑能耗</span>
+                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-total'></span>总建筑能耗</span>
                 </div>
             </div>
             """,

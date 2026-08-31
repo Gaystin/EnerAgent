@@ -28,7 +28,6 @@ def test_main_runs_one_configured_workflow(monkeypatch) -> None:
     assert calls["max_iterations"] == main.MAX_ITERATIONS
     assert calls["config"] == {
         "idf_path": main.IDF_PATH,
-        "idd_path": main.IDD_PATH,
         "api_key": "test-api-key",
         "epw_path": weather_path,
         "city_name": "Wuhan",

@@ -48,7 +48,7 @@ def _render_workflow_overview(snapshot: dict[str, Any], selected_view: str) -> N
 
         card_html = (
             f"<div class='workflow-card-body'>"
-            f"<div style='display:flex;justify-content:space-between;align-items:center'>"
+            f"<div class='workflow-card-header'>"
             f"<strong>{workflow_id}</strong>"
             f"<span class='workflow-status-badge {badge_class}'>{html.escape(status_label)}</span>"
             f"</div>"
@@ -437,7 +437,7 @@ def _render_iteration_buttons(selected_workflow: str, workflow_snapshot: dict[st
                     web_state["last_ui_action_ts"] = time.time()
 
     st.markdown(
-        "<div style='margin-top:6px'><span class='status-pill done'>🔵 已产生该轮数据（第0轮为基准模拟）</span><span class='status-pill pending'>🔴 尚未到该轮</span></div>",
+        "<div class='status-legend'><span class='status-pill done'>🔵 已产生该轮数据（第0轮为基准模拟）</span><span class='status-pill pending'>🔴 尚未到该轮</span></div>",
         unsafe_allow_html=True,
     )
     return result
@@ -508,7 +508,7 @@ def _pick_iteration_payload(history: list[dict[str, Any]], iteration: int) -> di
 
 def _render_runtime_hint(status: str, workflow_snapshot: dict[str, Any]) -> None:
     if status == "idle":
-        _render_notice("等待启动：请先上传 IDF 与 API 文件，然后点击启动按钮。")
+        _render_notice("等待启动：请先上传 IDF 和 EPW 文件并输入 API Key，然后点击启动按钮。")
         return
     if status == "starting":
         _render_notice("准备中：正在初始化并行工作流与日志捕获。")
@@ -546,15 +546,6 @@ def _stringify_dataframe(dataframe: pd.DataFrame) -> pd.DataFrame:
     for column in rendered.columns:
         rendered[column] = rendered[column].apply(lambda value: "" if value is None else str(value))
     return rendered
-
-
-def _left_align_dataframe(dataframe: pd.DataFrame):
-    return dataframe.style.hide(axis="index").set_properties(**{"text-align": "left"}).set_table_styles(
-        [
-            {"selector": "th", "props": [("text-align", "left"), ("font-size", "13px"), ("font-weight", "500"), ("color", "#69777E")]},
-            {"selector": "td", "props": [("text-align", "left"), ("font-size", "13px"), ("font-weight", "400"), ("color", "#26343B")]},
-        ]
-    )
 
 
 def _render_html_table(dataframe: pd.DataFrame) -> None:

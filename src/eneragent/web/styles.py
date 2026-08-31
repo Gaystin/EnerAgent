@@ -25,10 +25,14 @@ def _render_style() -> None:
             --accent-soft: #edf5f7;
             --success: #3f7b68;
             --success-soft: #edf6f2;
+            --success-border: #cfe3da;
             --warning: #9a6d32;
             --warning-soft: #faf4e9;
             --danger: #a64b4b;
             --danger-soft: #fbefef;
+            --danger-border: #edcccc;
+            --neutral-soft: #f0f2f3;
+            --info-border: #cfe1e7;
             --radius: 8px;
         }
 
@@ -290,7 +294,7 @@ def _render_style() -> None:
             letter-spacing: 0.02em;
         }
 
-        .weather-caption-chip, .progress-round-label {
+        .progress-round-label {
             display: flex;
             min-height: 36px;
             align-items: center;
@@ -305,20 +309,27 @@ def _render_style() -> None:
             border-radius: 99px !important;
         }
 
-        .metric-card {
+        .metric-card, .glass, .best-workflow-banner, .notice-banner, .table-wrap {
             box-sizing: border-box;
-            min-height: 84px;
-            margin-bottom: 0.65rem;
-            padding: 0.85rem 1rem;
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: var(--radius);
         }
-        .metric-card-title { color: var(--text-muted); font-size: 12px; font-weight: 500; }
-        .metric-card-value {
+
+        .metric-card {
+            min-height: 84px;
+            margin-bottom: 0.65rem;
+            padding: 0.8rem 0.9rem;
+        }
+        .metric-card-title, .metric-box-title {
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .metric-card-value, .metric-box-value {
             margin-top: 0.25rem;
             color: var(--text);
-            font-size: 1.45rem;
+            font-size: 1.35rem;
             font-weight: 600;
             line-height: 1.2;
         }
@@ -332,6 +343,11 @@ def _render_style() -> None:
             font-size: 12px;
             line-height: 1.55;
         }
+        .workflow-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
         .workflow-card-body strong { color: var(--text); font-size: 14px; font-weight: 600; }
 
         .workflow-status-badge, .status-pill {
@@ -342,17 +358,15 @@ def _render_style() -> None:
             font-size: 11px;
             font-weight: 500;
         }
-        .badge-idle, .status-pill.pending { background: #f0f2f3; color: var(--text-muted); }
+        .badge-idle, .status-pill.pending { background: var(--neutral-soft); color: var(--text-muted); }
         .badge-running { background: var(--accent-soft); color: var(--accent-hover); }
         .badge-finished, .status-pill.done { background: var(--success-soft); color: var(--success); }
         .badge-stopped { background: var(--warning-soft); color: var(--warning); }
+        .status-legend { margin-top: 0.4rem; }
         .status-pill + .status-pill { margin-left: 0.4rem; }
 
         .glass {
             padding: 0.8rem 0.9rem;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
             color: var(--text);
             font-size: 13px;
             font-weight: 400;
@@ -375,20 +389,16 @@ def _render_style() -> None:
             display: inline-flex;
             min-width: 150px;
             flex-direction: column;
-            gap: 0.15rem;
             margin-right: 1.5rem;
         }
-        .metric-box-title { color: var(--text-muted); font-size: 12px; font-weight: 400; }
-        .metric-box-value { color: var(--text); font-size: 1.25rem; font-weight: 600; }
         .workflow-best-summary { line-height: 1.7; }
         .workflow-best-summary strong { font-weight: 600; }
 
         .best-workflow-banner {
             margin: 0.75rem 0;
-            padding: 0.65rem 0.85rem;
+            padding: 0.8rem 0.9rem;
             background: var(--success-soft);
-            border: 1px solid #cfe3da;
-            border-radius: var(--radius);
+            border-color: var(--success-border);
             color: var(--success);
             font-size: 13px;
             font-weight: 500;
@@ -396,14 +406,12 @@ def _render_style() -> None:
 
         .notice-banner {
             margin: 0.5rem 0;
-            padding: 0.6rem 0.8rem;
-            border: 1px solid;
-            border-radius: var(--radius);
+            padding: 0.8rem 0.9rem;
             font-size: 13px;
             font-weight: 400;
         }
-        .notice-info { background: var(--accent-soft); border-color: #cfe1e7; color: var(--accent-hover); }
-        .notice-error { background: var(--danger-soft); border-color: #edcccc; color: var(--danger); }
+        .notice-info { background: var(--accent-soft); border-color: var(--info-border); color: var(--accent-hover); }
+        .notice-error { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
 
         .chart-shell-header {
             display: grid;
@@ -439,13 +447,11 @@ def _render_style() -> None:
         .chart-shell-legend-line { width: 20px; border-top: 2px solid currentColor; }
         .chart-shell-legend-cooling { color: #39758a; }
         .chart-shell-legend-heating { color: #b47747; }
+        .chart-shell-legend-total { color: #2a9d8f; border-top-width: 3px; }
 
         .table-wrap {
             width: 100%;
             overflow-x: auto;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
         }
         .custom-html-table {
             width: 100%;
@@ -467,23 +473,6 @@ def _render_style() -> None:
         }
         .custom-html-table td { font-weight: 400; }
         .custom-html-table tr:last-child td { border-bottom: 0; }
-
-        div[data-testid="stDataFrame"], div[data-testid="stTable"] {
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
-            overflow: hidden;
-        }
-        div[data-testid="stDataFrame"] [role="columnheader"],
-        div[data-testid="stDataFrame"] [role="gridcell"] {
-            color: var(--text) !important;
-            font-size: 12px !important;
-            font-weight: 400 !important;
-        }
-        div[data-testid="stDataFrame"] [role="columnheader"] {
-            background: var(--surface-muted) !important;
-            color: var(--text-muted) !important;
-            font-weight: 500 !important;
-        }
 
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-thumb {

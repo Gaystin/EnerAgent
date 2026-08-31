@@ -33,7 +33,6 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 # Direct single-run configuration
 # =========================
 IDF_PATH = "in_v24.2.idf"
-IDD_PATH = "Energy+v24.2.idd"
 API_KEY_PATH = "api_key.txt"
 WEATHER_PATH = os.path.join("weather", "Beijing.epw")
 OPTIMIZATION_MODE = "convergence"
@@ -66,7 +65,6 @@ class EnergyPlusWorkflow(
     def __init__(
         self,
         idf_path,
-        idd_path,
         api_key,
         epw_path="weather.epw",
         log_dir="optimization_logs_并行",
@@ -80,7 +78,6 @@ class EnergyPlusWorkflow(
         convergence_min_delta_pct=0.2,
     ):
         self.idf_path = idf_path
-        self.idd_path = idd_path
         self.epw_path = epw_path
         self.city_name = city_name
         self.log_dir = log_dir
@@ -96,8 +93,8 @@ class EnergyPlusWorkflow(
         self.logger.info("EnergyPlus 5轮迭代优化系统启动")
         self.logger.info("=" * 80)
 
-        self.initialize_simulation_agent(idf_path, idd_path, epw_path)
-        self.initialize_decision_agent(idd_path, idf_path, api_key)
+        self.initialize_simulation_agent(idf_path, epw_path)
+        self.initialize_decision_agent(self.idd_path, idf_path, api_key)
 
         self.num_workflows = num_workflows
         self.workflows = {}
@@ -347,7 +344,6 @@ def main() -> None:
     api_key = Path(API_KEY_PATH).read_text(encoding="utf-8").strip()
     optimizer = EnergyPlusWorkflow(
         idf_path=IDF_PATH,
-        idd_path=IDD_PATH,
         api_key=api_key,
         epw_path=WEATHER_PATH,
         city_name=Path(WEATHER_PATH).stem,

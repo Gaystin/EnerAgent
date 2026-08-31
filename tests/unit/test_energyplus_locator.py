@@ -19,29 +19,34 @@ def _build_runner() -> SimulationRunner:
     return simulation_runner
 
 
-def test_locates_renamed_energyplus_directory_anywhere_under_mounted_root(tmp_path, monkeypatch) -> None:
-    expected = _create_energyplus_install(tmp_path / "任意目录" / "tools" / "renamed-install")
-    monkeypatch.setattr(runner, "_cached_energyplus_exe", None)
+def test_prefers_versioned_install_directory_at_filesystem_root_over_path(tmp_path, monkeypatch) -> None:
+    expected = _create_energyplus_install(tmp_path / "EnergyPlusV24-2-0")
+    path_install = _create_energyplus_install(tmp_path / "path-install")
     monkeypatch.setattr(runner, "_filesystem_roots", lambda: (str(tmp_path),))
-    monkeypatch.setattr(runner.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(runner.shutil, "which", lambda _name: str(path_install))
 
     assert _build_runner()._locate_energyplus() == str(expected)
 
 
 def test_ignores_incompatible_energyplus_version(tmp_path, monkeypatch) -> None:
-    _create_energyplus_install(tmp_path / "EnergyPlus-newer", version="25.1.0")
-    monkeypatch.setattr(runner, "_cached_energyplus_exe", None)
+    _create_energyplus_install(tmp_path / "EnergyPlusV24-2-0", version="25.1.0")
     monkeypatch.setattr(runner, "_filesystem_roots", lambda: (str(tmp_path),))
     monkeypatch.setattr(runner.shutil, "which", lambda _name: None)
 
     assert _build_runner()._locate_energyplus() is None
 
 
-def test_invalid_cached_path_is_replaced_by_current_installation(tmp_path, monkeypatch) -> None:
-    missing_install = tmp_path / "removed" / "energyplus.exe"
-    expected = _create_energyplus_install(tmp_path / "current" / "EnergyPlus")
-    monkeypatch.setattr(runner, "_cached_energyplus_exe", str(missing_install))
+def test_uses_compatible_energyplus_from_path_when_root_installation_is_missing(tmp_path, monkeypatch) -> None:
+    expected = _create_energyplus_install(tmp_path / "path-install")
+    monkeypatch.setattr(runner, "_filesystem_roots", lambda: (str(tmp_path),))
+    monkeypatch.setattr(runner.shutil, "which", lambda _name: str(expected))
+
+    assert _build_runner()._locate_energyplus() == str(expected)
+
+
+def test_ignores_energyplus_installation_nested_below_filesystem_root(tmp_path, monkeypatch) -> None:
+    _create_energyplus_install(tmp_path / "nested" / "EnergyPlusV24-2-0")
     monkeypatch.setattr(runner, "_filesystem_roots", lambda: (str(tmp_path),))
     monkeypatch.setattr(runner.shutil, "which", lambda _name: None)
 
-    assert _build_runner()._locate_energyplus() == str(expected)
+    assert _build_runner()._locate_energyplus() is None

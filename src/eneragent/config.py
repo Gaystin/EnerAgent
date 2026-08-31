@@ -10,7 +10,6 @@ import re
 @dataclass(frozen=True)
 class OptimizationConfig:
     idf_path: Path
-    idd_path: Path
     api_key: str
     epw_path: Path
     log_dir: Path
@@ -25,7 +24,6 @@ class OptimizationConfig:
 
 @dataclass(frozen=True)
 class WebConfig:
-    idd_path: str = "Energy+v24.2.idd"
     epw_path: str = os.path.join("weather", "Beijing.epw")
     num_workflows: int = 2
     max_iterations: int = 5
@@ -46,7 +44,6 @@ REASONING_HEADER_REGEX = re.compile(r"【LLM推理过程\s*-\s*(.*?)】")
 PERCENT_REGEX = re.compile(r"([+-]?\d+(?:\.\d+)?)%")
 LOG_LINE_START_REGEX = re.compile(r"(?<!\n)(\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}\s-\s[A-Z]+\s-\s)")
 
-DEFAULT_IDD_PATH = "Energy+v24.2.idd"
 DEFAULT_EPW_PATH = os.path.join("weather", "Beijing.epw")
 DEFAULT_LOG_DIR = os.path.join("web", "<timestamp>", "optimization_logs_web")
 DEFAULT_MAX_ITERATIONS = 5

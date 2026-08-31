@@ -14,6 +14,29 @@ from eneragent.config import WORKFLOW_PALETTE
 
 __all__ = ['_build_metrics_dataframe', '_build_progressive_curve', '_build_total_energy_curve', '_build_all_workflows_progressive_curve', '_build_all_workflows_total_energy_curve', '_sanitize_export_name', '_prepare_matplotlib', '_export_workflow_curve_images', '_export_summary_curve_images', '_render_summary_curve_header', '_render_summary_total_energy_curve_header']
 
+
+def _style_chart(chart: alt.Chart, height: int) -> alt.Chart:
+    return (
+        chart.properties(
+            width=1080,
+            height=height,
+            padding={"left": 24, "right": 20, "top": 8, "bottom": 20},
+        )
+        .configure(background="#FCFCFA")
+        .configure_view(strokeWidth=1, stroke="#C8D3DE", fill="#FFFFFF")
+        .configure_axis(
+            grid=True,
+            gridColor="#D2DCE6",
+            domainColor="#516575",
+            tickColor="#516575",
+            labelColor="#253946",
+            titleColor="#1A2E3A",
+            labelFont="sans-serif",
+            titleFont="sans-serif",
+        )
+    )
+
+
 def _build_metrics_dataframe(iteration_history: list[dict[str, Any]]) -> pd.DataFrame:
     if not iteration_history:
         return pd.DataFrame()
@@ -70,7 +93,7 @@ def _build_progressive_curve(dataframe: pd.DataFrame, workflow_id: str):
     )
 
     rounds = sorted({int(value) for value in dataframe["轮次"].tolist()})
-    return (
+    chart = (
         alt.Chart(melted)
         .mark_line(point=alt.OverlayMarkDef(size=64, filled=True), strokeWidth=2.2)
         .encode(
@@ -96,24 +119,8 @@ def _build_progressive_curve(dataframe: pd.DataFrame, workflow_id: str):
             ),
             tooltip=["轮次:O", "指标:N", alt.Tooltip("数值:Q", format=".4f")],
         )
-        .properties(
-            width=1080,
-            height=350,
-            padding={"left": 24, "right": 20, "top": 8, "bottom": 20},
-        )
-        .configure(background="#FCFCFA")
-        .configure_view(strokeWidth=1, stroke="#C8D3DE", fill="#FFFFFF")
-        .configure_axis(
-            grid=True,
-            gridColor="#D2DCE6",
-            domainColor="#516575",
-            tickColor="#516575",
-            labelColor="#253946",
-            titleColor="#1A2E3A",
-            labelFont="sans-serif",
-            titleFont="sans-serif",
-        )
     )
+    return _style_chart(chart, 350)
 
 def _build_total_energy_curve(dataframe: pd.DataFrame, workflow_id: str):
     if dataframe.empty:
@@ -126,7 +133,7 @@ def _build_total_energy_curve(dataframe: pd.DataFrame, workflow_id: str):
             "总建筑能耗(kWh)": list(dataframe["总建筑能耗(kWh)"]),
         }
     )
-    return (
+    chart = (
         alt.Chart(curve_df)
         .mark_line(point=alt.OverlayMarkDef(size=64, filled=True), strokeWidth=2.2, color="#2A9D8F")
         .encode(
@@ -143,24 +150,8 @@ def _build_total_energy_curve(dataframe: pd.DataFrame, workflow_id: str):
             ),
             tooltip=["轮次:O", alt.Tooltip("总建筑能耗(kWh):Q", format=".4f")],
         )
-        .properties(
-            width=1080,
-            height=330,
-            padding={"left": 24, "right": 20, "top": 8, "bottom": 20},
-        )
-        .configure(background="#FCFCFA")
-        .configure_view(strokeWidth=1, stroke="#C8D3DE", fill="#FFFFFF")
-        .configure_axis(
-            grid=True,
-            gridColor="#D2DCE6",
-            domainColor="#516575",
-            tickColor="#516575",
-            labelColor="#253946",
-            titleColor="#1A2E3A",
-            labelFont="sans-serif",
-            titleFont="sans-serif",
-        )
     )
+    return _style_chart(chart, 330)
 
 @st.cache_data(show_spinner=False, max_entries=32)
 def _build_all_workflows_progressive_curve(workflows: dict[str, dict[str, Any]]):
@@ -181,7 +172,7 @@ def _build_all_workflows_progressive_curve(workflows: dict[str, dict[str, Any]])
     workflow_ids = sorted({str(value) for value in curve_df["工作流"].tolist()})
     color_range = [WORKFLOW_PALETTE[index % len(WORKFLOW_PALETTE)] for index in range(len(workflow_ids))]
 
-    return (
+    chart = (
         alt.Chart(curve_df)
         .mark_line(point=alt.OverlayMarkDef(size=56, filled=True), strokeWidth=2.0)
         .encode(
@@ -208,24 +199,8 @@ def _build_all_workflows_progressive_curve(workflows: dict[str, dict[str, Any]])
             ),
             tooltip=["工作流:N", "轮次:O", "指标:N", alt.Tooltip("数值:Q", format=".4f")],
         )
-        .properties(
-            width=1080,
-            height=350,
-            padding={"left": 24, "right": 20, "top": 8, "bottom": 20},
-        )
-        .configure(background="#FCFCFA")
-        .configure_view(strokeWidth=1, stroke="#C8D3DE", fill="#FFFFFF")
-        .configure_axis(
-            grid=True,
-            gridColor="#D2DCE6",
-            domainColor="#516575",
-            tickColor="#516575",
-            labelColor="#253946",
-            titleColor="#1A2E3A",
-            labelFont="sans-serif",
-            titleFont="sans-serif",
-        )
     )
+    return _style_chart(chart, 350)
 
 @st.cache_data(show_spinner=False, max_entries=32)
 def _build_all_workflows_total_energy_curve(workflows: dict[str, dict[str, Any]]):
@@ -251,7 +226,7 @@ def _build_all_workflows_total_energy_curve(workflows: dict[str, dict[str, Any]]
     workflow_ids = sorted({str(value) for value in curve_df["工作流"].tolist()})
     color_range = [WORKFLOW_PALETTE[index % len(WORKFLOW_PALETTE)] for index in range(len(workflow_ids))]
 
-    return (
+    chart = (
         alt.Chart(curve_df)
         .mark_line(point=alt.OverlayMarkDef(size=56, filled=True), strokeWidth=2.0)
         .encode(
@@ -273,24 +248,8 @@ def _build_all_workflows_total_energy_curve(workflows: dict[str, dict[str, Any]]
             ),
             tooltip=["工作流:N", "轮次:O", alt.Tooltip("总建筑能耗(kWh):Q", format=".4f")],
         )
-        .properties(
-            width=1080,
-            height=330,
-            padding={"left": 24, "right": 20, "top": 8, "bottom": 20},
-        )
-        .configure(background="#FCFCFA")
-        .configure_view(strokeWidth=1, stroke="#C8D3DE", fill="#FFFFFF")
-        .configure_axis(
-            grid=True,
-            gridColor="#D2DCE6",
-            domainColor="#516575",
-            tickColor="#516575",
-            labelColor="#253946",
-            titleColor="#1A2E3A",
-            labelFont="sans-serif",
-            titleFont="sans-serif",
-        )
     )
+    return _style_chart(chart, 330)
 
 def _sanitize_export_name(value: str) -> str:
     cleaned = re.sub(r"[^0-9A-Za-z_.-]+", "_", str(value or "")).strip("._")
