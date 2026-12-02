@@ -25,7 +25,7 @@ def _build_web_run_id(started_at: datetime) -> str:
     return started_at.strftime("%Y%m%d_%H%M%S_%f")
 
 def main() -> None:
-    st.set_page_config(page_title="EnergyPlus 并行工作流可视化", layout="wide")
+    st.set_page_config(page_title="EnerAgent Optimization Dashboard", layout="wide")
     _init_page_state()
     _render_style()
 
@@ -52,12 +52,12 @@ def main() -> None:
                 "API Key",
                 type="default" if st.session_state.get("show_api_key", False) else "password",
                 key="api_key_input",
-                help="必填。直接粘贴可用的 API Key。",
+                help="Required. Paste a valid API key.",
                 label_visibility="collapsed",
             )
         with api_key_visibility_col:
             if st.button(
-                "隐藏" if st.session_state.get("show_api_key", False) else "显示",
+                "Hide" if st.session_state.get("show_api_key", False) else "Show",
                 key="toggle_api_key_visibility",
                 width="stretch",
             ):
@@ -65,7 +65,7 @@ def main() -> None:
                 st.rerun()
 
     if snapshot.get("error"):
-        _render_notice(f"运行失败：{snapshot['error']}", kind="error")
+        _render_notice(f"Run failed: {snapshot['error']}", kind="error")
 
     with st.container():
         if "cfg_optimization_mode" not in st.session_state:
@@ -82,49 +82,49 @@ def main() -> None:
 
         idf_label_col, idf_upload_col = upload_card.columns([0.3, 0.7], gap="small", vertical_alignment="center")
         with idf_label_col:
-            st.markdown("<div class='inline-control-label'>上传 IDF 模型文件</div>", unsafe_allow_html=True)
+            st.markdown("<div class='inline-control-label'>Upload IDF Model</div>", unsafe_allow_html=True)
         with idf_upload_col:
             uploaded_idf = st.file_uploader(
-                "上传 IDF 模型文件",
+                "Upload IDF model",
                 type=["idf"],
                 key="idf_uploader",
-                help="必填。上传后将自动复制到运行目录，不改动原始算法逻辑。",
+                help="Required. The file is copied to the run directory without changing the optimization logic.",
                 label_visibility="collapsed",
             )
 
         epw_label_col, epw_upload_col = upload_card.columns([0.3, 0.7], gap="small", vertical_alignment="center")
         with epw_label_col:
-            st.markdown("<div class='inline-control-label'>上传 EPW 气象文件</div>", unsafe_allow_html=True)
+            st.markdown("<div class='inline-control-label'>Upload EPW Weather File</div>", unsafe_allow_html=True)
         with epw_upload_col:
             uploaded_epw = st.file_uploader(
-                "上传 EPW 气象文件",
+                "Upload EPW weather file",
                 type=["epw"],
                 key="epw_uploader",
-                help="必填。上传后将自动复制到运行目录。",
+                help="Required. The file is copied to the run directory.",
                 label_visibility="collapsed",
             )
 
         auxiliary_label_col, auxiliary_upload_col = upload_card.columns([0.3, 0.7], gap="small", vertical_alignment="center")
         with auxiliary_label_col:
-            st.markdown("<div class='inline-control-label'>上传附属文件</div>", unsafe_allow_html=True)
+            st.markdown("<div class='inline-control-label'>Upload Supporting Files</div>", unsafe_allow_html=True)
         with auxiliary_upload_col:
             uploaded_auxiliary_files = st.file_uploader(
-                "上传附属文件",
+                "Upload supporting files",
                 type=["csv"],
                 accept_multiple_files=True,
                 key="auxiliary_file_uploader",
-                help="可选。上传 IDF 中 Schedule:File 引用的 CSV 文件。",
+                help="Optional. Upload CSV files referenced by Schedule:File objects in the IDF.",
                 label_visibility="collapsed",
             )
 
         mode_options = [MODE_CONVERGENCE, MODE_TARGET]
         mode_labels = {
-            MODE_CONVERGENCE: "早停收敛模式（最多 40 轮，不限节能目标）",
-            MODE_TARGET: "节能目标模式（按设定目标，尽快达标）",
+            MODE_CONVERGENCE: "Convergence Mode (up to 40 iterations, no savings target)",
+            MODE_TARGET: "Savings Target Mode (stop when the target is reached)",
         }
 
-        config_card.markdown("### 优化配置")
-        config_card.markdown("<div class='config-section-label'>优化模式</div>", unsafe_allow_html=True)
+        config_card.markdown("### Optimization Configuration")
+        config_card.markdown("<div class='config-section-label'>Optimization Mode</div>", unsafe_allow_html=True)
         mode_cols = config_card.columns(2, gap="small")
 
         for idx, mode in enumerate(mode_options):
@@ -141,11 +141,11 @@ def main() -> None:
         selected_optimization_mode = str(st.session_state.get("cfg_optimization_mode", DEFAULT_OPTIMIZATION_MODE) or DEFAULT_OPTIMIZATION_MODE)
 
         if selected_optimization_mode == MODE_TARGET:
-            config_card.markdown("<div class='config-section-label'>节能目标参数</div>", unsafe_allow_html=True)
+            config_card.markdown("<div class='config-section-label'>Savings Target Parameters</div>", unsafe_allow_html=True)
             target_iteration_col, target_saving_col = config_card.columns(2, gap="large")
             with target_iteration_col:
                 max_iterations_cap = st.slider(
-                    "最大优化迭代轮次",
+                    "Maximum Optimization Iterations",
                     min_value=1,
                     max_value=DEFAULT_CONVERGENCE_MAX_ITERATIONS,
                     step=1,
@@ -153,7 +153,7 @@ def main() -> None:
                 )
             with target_saving_col:
                 early_stop_target_total_saving_pct = st.slider(
-                    "最大节能幅度目标（%）",
+                    "Target Energy Savings (%)",
                     min_value=0.0,
                     max_value=100.0,
                     step=0.5,
@@ -163,16 +163,16 @@ def main() -> None:
             max_iterations_cap = DEFAULT_CONVERGENCE_MAX_ITERATIONS
             early_stop_target_total_saving_pct = DEFAULT_EARLY_STOP_TARGET_SAVING_PCT
 
-        status_map = {"idle": "未运行", "starting": "准备中", "running": "运行中", "finished": "已完成", "error": "异常中断"}
+        status_map = {"idle": "Not started", "starting": "Preparing", "running": "Running", "finished": "Complete", "error": "Failed"}
         run_card = st.container(border=True)
         workflow_col, execution_col = run_card.columns([1, 3], gap="large")
         with workflow_col:
             workflow_label_col, workflow_input_col = st.columns([0.62, 0.38], gap="small", vertical_alignment="center")
             with workflow_label_col:
-                st.markdown("<div class='inline-control-label'>并行工作流数量</div>", unsafe_allow_html=True)
+                st.markdown("<div class='inline-control-label'>Parallel Workflows</div>", unsafe_allow_html=True)
             with workflow_input_col:
                 num_workflows = st.number_input(
-                    "并行工作流数量",
+                    "Parallel workflows",
                     min_value=1,
                     value=int(snapshot.get("config", {}).get("num_workflows", DEFAULT_NUM_WORKFLOWS) or DEFAULT_NUM_WORKFLOWS),
                     step=1,
@@ -184,17 +184,17 @@ def main() -> None:
         with execution_col:
             status_col_1, status_col_2, status_col_3, status_col_4 = st.columns(4, gap="small")
             with status_col_1:
-                _render_metric_card("当前状态", status_map.get(status, status))
+                _render_metric_card("Status", status_map.get(status, status))
             with status_col_2:
-                _render_metric_card("开始时间", str(snapshot.get("started_at") or "-"))
+                _render_metric_card("Started", str(snapshot.get("started_at") or "-"))
             with status_col_3:
-                _render_metric_card("结束时间", str(snapshot.get("finished_at") or "-"))
+                _render_metric_card("Finished", str(snapshot.get("finished_at") or "-"))
             with status_col_4:
-                _render_metric_card("当前工作流数", str(num_workflows))
+                _render_metric_card("Workflows", str(num_workflows))
 
             start_disabled = running or (page_state.get("runner_thread") is not None and page_state["runner_thread"].is_alive())
             start_clicked = st.button(
-                "启动并行优化与可视化",
+                "Start Optimization",
                 type="primary",
                 disabled=start_disabled,
                 width="stretch",
@@ -202,7 +202,7 @@ def main() -> None:
 
         if start_clicked:
             if not uploaded_idf or not uploaded_epw or not api_key.strip():
-                _render_notice("请先上传 IDF 和 EPW 文件，并输入 API Key。", kind="error")
+                _render_notice("Upload IDF and EPW files and enter an API key before starting.", kind="error")
                 return
 
             os.makedirs(RUNTIME_DIR, exist_ok=True)
@@ -249,8 +249,8 @@ def main() -> None:
 
     workflow_keys = _visible_workflow_ids(snapshot)
     if not workflow_keys:
-        st.markdown("### 工作流总览")
-        _render_notice("点击上方按钮后，页面会实时显示每条工作流的推理过程、修改摘要、进度和能耗曲线。")
+        st.markdown("### Workflow Overview")
+        _render_notice("After starting, this page will show each workflow's reasoning, change summary, progress, and energy curves in real time.")
         return
 
     view_options = list(workflow_keys) + ["summary"]
@@ -266,11 +266,11 @@ def main() -> None:
 
     overview_title_col, summary_nav_col = st.columns([4, 1], gap="small", vertical_alignment="bottom")
     with overview_title_col:
-        st.markdown("### 工作流总览")
+        st.markdown("### Workflow Overview")
     with summary_nav_col:
         summary_is_active = page_state.get("selected_view") == "summary"
         st.button(
-            "▶ 汇总" if summary_is_active else "汇总",
+            "▶ Summary" if summary_is_active else "Summary",
             key="view_nav_summary",
             width="stretch",
             on_click=_on_view_nav_click,
@@ -317,8 +317,8 @@ def main() -> None:
     workflow_snapshot = (snapshot.get("workflows") or {}).get(selected_workflow, {}) or {}
     plot_dir = str(snapshot.get("config", {}).get("plot_dir") or "")
 
-    st.subheader(f"当前查看：{selected_workflow}")
-    round_text = f"第 {workflow_snapshot.get('current_iteration', 0)} 轮（最大 {workflow_snapshot.get('max_iterations', 0)} 轮）"
+    st.subheader(f"Viewing: {selected_workflow}")
+    round_text = f"Iteration {workflow_snapshot.get('current_iteration', 0)} of {workflow_snapshot.get('max_iterations', 0)}"
     st.markdown(f"<div class='progress-round-label'>{html.escape(round_text)}</div>", unsafe_allow_html=True)
     st.progress(min(max(float(workflow_snapshot.get("progress", 0.0) or 0.0), 0.0), 1.0))
 
@@ -371,11 +371,11 @@ def main() -> None:
     if int(selected_iteration or 0) == 0:
         _render_baseline_panel({"baseline_log": selected_baseline_log})
     else:
-        _render_text_panel("LLM推理过程", selected_reasoning, "等待当前工作流产出最终采用的 LLM 推理过程。", numbered=True)
+        _render_text_panel("LLM Reasoning", selected_reasoning, "Waiting for the LLM reasoning adopted by this workflow.", numbered=True)
         _render_text_panel(
-            "修改摘要",
+            "Change Summary",
             selected_summary,
-            "等待当前工作流产出成功执行后的修改摘要。",
+            "Waiting for the change summary from a successfully executed iteration.",
             normalize_log_lines=True,
         )
         metrics_left, metrics_right = st.columns(2)
@@ -387,17 +387,17 @@ def main() -> None:
     iteration_history = workflow_snapshot.get("iteration_history", []) or []
     dataframe = _build_metrics_dataframe(iteration_history)
 
-    st.markdown("### 实时可视化曲线")
+    st.markdown("### Live Energy Curves")
     progressive_chart = _build_progressive_curve(dataframe, selected_workflow)
     if progressive_chart is not None:
         st.markdown(
             f"""
             <div class='chart-shell-header'>
                 <div></div>
-                <div class='chart-shell-title'>{html.escape(selected_workflow)} 冷暖能耗迭代曲线</div>
+                <div class='chart-shell-title'>{html.escape(selected_workflow)} Cooling and Heating Energy Curve</div>
                 <div class='chart-shell-legend'>
-                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-cooling'></span>制冷能耗</span>
-                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-heating'></span>供暖能耗</span>
+                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-cooling'></span>Cooling Energy</span>
+                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-heating'></span>Heating Energy</span>
                 </div>
             </div>
             """,
@@ -405,20 +405,20 @@ def main() -> None:
         )
         st.altair_chart(progressive_chart, width='stretch')
     elif running:
-        _render_notice("正在准备曲线图数据，生成后会自动显示完整图像。")
+        _render_notice("Preparing curve data. The chart will appear automatically when ready.")
     else:
-        _render_notice("尚未开始运行，启动后将在此显示实时曲线。")
+        _render_notice("The run has not started. Live curves will appear here after starting.")
 
-    st.markdown("### 总建筑能耗变化曲线")
+    st.markdown("### Total Site Energy Curve")
     total_energy_chart = _build_total_energy_curve(dataframe, selected_workflow)
     if total_energy_chart is not None:
         st.markdown(
             f"""
             <div class='chart-shell-header'>
                 <div></div>
-                <div class='chart-shell-title'>{html.escape(selected_workflow)} 总建筑能耗迭代曲线</div>
+                <div class='chart-shell-title'>{html.escape(selected_workflow)} Total Site Energy Curve</div>
                 <div class='chart-shell-legend'>
-                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-total'></span>总建筑能耗</span>
+                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-total'></span>Total Site Energy</span>
                 </div>
             </div>
             """,
@@ -426,46 +426,46 @@ def main() -> None:
         )
         st.altair_chart(total_energy_chart, width='stretch')
     elif running:
-        _render_notice("正在准备总建筑能耗曲线数据，生成后会自动显示完整图像。")
+        _render_notice("Preparing total energy curve data. The chart will appear automatically when ready.")
     else:
-        _render_notice("尚未开始运行，启动后将在此显示总建筑能耗曲线。")
+        _render_notice("The run has not started. The total energy curve will appear here after starting.")
 
     _export_workflow_curve_images(plot_dir, selected_workflow, dataframe)
 
-    st.markdown("### 各项能耗指标与节能变化")
+    st.markdown("### Energy Metrics and Savings")
     if dataframe.empty:
-        _render_notice("第一轮模拟完成后，这里会自动出现四个核心指标数据。")
+        _render_notice("Four core metrics will appear here after the first simulation completes.")
     else:
-        selected_rows = dataframe[dataframe["轮次"] == int(selected_iteration or 0)]
+        selected_rows = dataframe[dataframe["Iteration"] == int(selected_iteration or 0)]
         current_row = selected_rows.iloc[-1] if not selected_rows.empty else dataframe.iloc[-1]
         best_iteration = _pick_best_iteration(workflow_snapshot)
         metric_1, metric_2, metric_3, metric_4 = st.columns(4)
         with metric_1:
-            _render_metric_card("总建筑能耗(kWh)", f"{current_row['总建筑能耗(kWh)']:.2f}", f"{current_row['总建筑能耗节能幅度(%)']:+.2f}%")
+            _render_metric_card("Total Site Energy (kWh)", f"{current_row['Total Site Energy (kWh)']:.2f}", f"{current_row['Total Site Energy Savings (%)']:+.2f}%")
         with metric_2:
-            _render_metric_card("EUI(kWh/m²)", f"{current_row['EUI(kWh/m²)']:.2f}", f"{current_row['EUI节能幅度(%)']:+.2f}%")
+            _render_metric_card("EUI (kWh/m²)", f"{current_row['EUI(kWh/m²)']:.2f}", f"{current_row['EUI Savings (%)']:+.2f}%")
         with metric_3:
-            _render_metric_card("制冷能耗(kWh/m²)", f"{current_row['制冷能耗(kWh/m²)']:.2f}", f"{current_row['制冷节能幅度(%)']:+.2f}%")
+            _render_metric_card("Cooling Energy (kWh/m²)", f"{current_row['Cooling Energy (kWh/m²)']:.2f}", f"{current_row['Cooling Savings (%)']:+.2f}%")
         with metric_4:
-            _render_metric_card("供暖能耗(kWh/m²)", f"{current_row['供暖能耗(kWh/m²)']:.2f}", f"{current_row['供暖节能幅度(%)']:+.2f}%")
+            _render_metric_card("Heating Energy (kWh/m²)", f"{current_row['Heating Energy (kWh/m²)']:.2f}", f"{current_row['Heating Savings (%)']:+.2f}%")
 
         display_df = dataframe.copy()
-        display_df["总建筑能耗(含节能幅度)"] = display_df.apply(lambda row: f"{row['总建筑能耗(kWh)']:.2f} ({row['总建筑能耗节能幅度(%)']:+.2f}%)", axis=1)
-        display_df["EUI(含节能幅度)"] = display_df.apply(lambda row: f"{row['EUI(kWh/m²)']:.2f} ({row['EUI节能幅度(%)']:+.2f}%)", axis=1)
-        display_df["制冷能耗(含节能幅度)"] = display_df.apply(lambda row: f"{row['制冷能耗(kWh/m²)']:.2f} ({row['制冷节能幅度(%)']:+.2f}%)", axis=1)
-        display_df["供暖能耗(含节能幅度)"] = display_df.apply(lambda row: f"{row['供暖能耗(kWh/m²)']:.2f} ({row['供暖节能幅度(%)']:+.2f}%)", axis=1)
-        display_df["最优迭代标识"] = display_df["轮次"].apply(lambda value: "✅" if int(value) == int(best_iteration) else "")
+        display_df["Total Site Energy (kWh, Savings)"] = display_df.apply(lambda row: f"{row['Total Site Energy (kWh)']:.2f} ({row['Total Site Energy Savings (%)']:+.2f}%)", axis=1)
+        display_df["EUI (kWh/m², Savings)"] = display_df.apply(lambda row: f"{row['EUI(kWh/m²)']:.2f} ({row['EUI Savings (%)']:+.2f}%)", axis=1)
+        display_df["Cooling Energy (kWh/m², Savings)"] = display_df.apply(lambda row: f"{row['Cooling Energy (kWh/m²)']:.2f} ({row['Cooling Savings (%)']:+.2f}%)", axis=1)
+        display_df["Heating Energy (kWh/m², Savings)"] = display_df.apply(lambda row: f"{row['Heating Energy (kWh/m²)']:.2f} ({row['Heating Savings (%)']:+.2f}%)", axis=1)
+        display_df["Best Iteration Marker"] = display_df["Iteration"].apply(lambda value: "Best" if int(value) == int(best_iteration) else "")
         display_df = display_df[
             [
-                "轮次",
-                "总建筑能耗(含节能幅度)",
-                "EUI(含节能幅度)",
-                "制冷能耗(含节能幅度)",
-                "供暖能耗(含节能幅度)",
-                "最优迭代标识",
+                "Iteration",
+                "Total Site Energy (kWh, Savings)",
+                "EUI (kWh/m², Savings)",
+                "Cooling Energy (kWh/m², Savings)",
+                "Heating Energy (kWh/m², Savings)",
+                "Best Iteration Marker",
             ]
         ]
-        number_columns = [column for column in display_df.columns if column != "轮次"]
+        number_columns = [column for column in display_df.columns if column != "Iteration"]
         if number_columns:
             for column in number_columns:
                 if pd.api.types.is_numeric_dtype(display_df[column]):

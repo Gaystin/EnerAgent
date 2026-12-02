@@ -30,20 +30,20 @@ def _render_workflow_overview(snapshot: dict[str, Any], selected_view: str) -> N
         latest_status = str(workflow.get("latest_status", "") or "")
         early_stopped = bool(workflow.get("early_stopped", False))
 
-        status_label = "未运行"
+        status_label = "Not started"
         badge_class = "badge-idle"
 
         if snapshot_status == "finished":
-            status_label = "已完成"
+            status_label = "Complete"
             badge_class = "badge-finished"
         elif early_stopped or ("早停" in latest_status):
-            status_label = "已早停"
+            status_label = "Stopped early"
             badge_class = "badge-stopped"
         elif any(keyword in latest_status for keyword in complete_keywords) or progress_pct >= 100:
-            status_label = "已完成"
+            status_label = "Complete"
             badge_class = "badge-finished"
         elif is_running:
-            status_label = "运行中"
+            status_label = "Running"
             badge_class = "badge-running"
 
         card_html = (
@@ -52,8 +52,8 @@ def _render_workflow_overview(snapshot: dict[str, Any], selected_view: str) -> N
             f"<strong>{workflow_id}</strong>"
             f"<span class='workflow-status-badge {badge_class}'>{html.escape(status_label)}</span>"
             f"</div>"
-            f"<div>进度：第 {current_iteration}/{max_iterations} 轮</div>"
-            f"<div>完成度：{progress_pct}%</div></div>"
+            f"<div>Progress: iteration {current_iteration}/{max_iterations}</div>"
+            f"<div>Complete: {progress_pct}%</div></div>"
         )
         cards.append((workflow_id, card_html))
     if cards:
@@ -66,7 +66,7 @@ def _render_workflow_overview(snapshot: dict[str, Any], selected_view: str) -> N
                 st.button(
                     "↗",
                     key=f"view_nav_{workflow_id}",
-                    help=f"查看 {workflow_id}",
+                    help=f"View {workflow_id}",
                     type="primary" if selected_view == workflow_id else "secondary",
                     width="stretch",
                     on_click=_on_view_nav_click,
@@ -86,9 +86,9 @@ def _render_text_panel(
         return
 
     if payload.get("iteration") is None:
-        caption = f"更新时间 {payload.get('updated_at', '-')}"
+        caption = f"Updated {payload.get('updated_at', '-')}"
     else:
-        caption = f"更新时间 {payload.get('updated_at', '-')} | 第{payload.get('iteration', 0)}轮"
+        caption = f"Updated {payload.get('updated_at', '-')} | Iteration {payload.get('iteration', 0)}"
     st.caption(caption)
     text = str(payload.get("text", ""))
     if numbered:
@@ -105,7 +105,7 @@ def _render_workflow_best_section(
     workflow_id: str,
     workflow_snapshot: dict[str, Any],
     keep_total_summary_block: bool = False,
-    details_title: str = "本工作流最终参数修改详情",
+    details_title: str = "Final Parameter Changes",
     summary_log_payload: dict[str, Any] | None = None,
 ) -> None:
     details_payload = workflow_snapshot.get("latest_parameter_details")
@@ -120,7 +120,7 @@ def _render_workflow_best_section(
 
     best_iteration = _pick_best_iteration(workflow_snapshot)
     if best_iteration <= 0 and not has_details:
-        st.markdown("<div class='glass'>当前工作流尚未产生可比较的最优轮次。</div>", unsafe_allow_html=True)
+        st.markdown("<div class='glass'>This workflow has not produced a comparable best iteration yet.</div>", unsafe_allow_html=True)
         return
 
     best_metrics = _best_metrics_from_history(workflow_snapshot) or {}
@@ -134,13 +134,13 @@ def _render_workflow_best_section(
         pct = ((baseline_num - best_num) / baseline_num * 100.0) if baseline_num else 0.0
         return f"{pct:+.2f}%"
 
-    st.markdown("### 当前工作流最优结果")
+    st.markdown("### Best Workflow Result")
     if best_iteration > 0:
         st.markdown(
             f"""
             <div class='glass workflow-best-summary'>
-                <strong>{workflow_id} 最优轮次：</strong> 第 {best_iteration} 轮<br/>
-                <strong>最优IDF路径：</strong> {html.escape(str(best_idf or '-'))}
+                <strong>{workflow_id} best iteration:</strong> {best_iteration}<br/>
+                <strong>Best IDF path:</strong> {html.escape(str(best_idf or '-'))}
             </div>
             """,
             unsafe_allow_html=True,
@@ -149,8 +149,8 @@ def _render_workflow_best_section(
         st.markdown(
             f"""
             <div class='glass workflow-best-summary'>
-                <strong>{workflow_id} 最优轮次：</strong> 计算中<br/>
-                <strong>最优IDF路径：</strong> -
+                <strong>{workflow_id} best iteration:</strong> Calculating<br/>
+                <strong>Best IDF path:</strong> -
             </div>
             """,
             unsafe_allow_html=True,
@@ -160,25 +160,25 @@ def _render_workflow_best_section(
         c1, c2, c3, c4 = st.columns(4)
         with c1:
             _render_metric_card(
-                "最优总建筑能耗(kWh)",
+                "Best Total Site Energy (kWh)",
                 f"{float(best_metrics.get('total_site_energy_kwh', 0) or 0):.2f}",
                 _pct_str(best_metrics.get('total_site_energy_kwh', 0), baseline_metrics.get('total_site_energy_kwh', 0)),
             )
         with c2:
             _render_metric_card(
-                "最优EUI(kWh/m²)",
+                "Best EUI (kWh/m²)",
                 f"{float(best_metrics.get('eui_kwh_per_m2', 0) or 0):.2f}",
                 _pct_str(best_metrics.get('eui_kwh_per_m2', 0), baseline_metrics.get('eui_kwh_per_m2', 0)),
             )
         with c3:
             _render_metric_card(
-                "最优制冷能耗(kWh/m²)",
+                "Best Cooling Energy (kWh/m²)",
                 f"{float(best_metrics.get('total_cooling_kwh', 0) or 0):.4f}",
                 _pct_str(best_metrics.get('total_cooling_kwh', 0), baseline_metrics.get('total_cooling_kwh', 0)),
             )
         with c4:
             _render_metric_card(
-                "最优供暖能耗(kWh/m²)",
+                "Best Heating Energy (kWh/m²)",
                 f"{float(best_metrics.get('total_heating_kwh', 0) or 0):.4f}",
                 _pct_str(best_metrics.get('total_heating_kwh', 0), baseline_metrics.get('total_heating_kwh', 0)),
             )
@@ -212,63 +212,63 @@ def _render_workflow_best_section(
             }
 
             if object_freq or field_freq:
-                st.markdown("### 本工作流优化建议对象/字段出现频率")
-                st.markdown("#### 对象出现频率")
+                st.markdown("### Suggested Object and Field Frequency")
+                st.markdown("#### Object Frequency")
                 if object_freq:
                     object_df = pd.DataFrame(
                         [
-                            {"对象": key, "出现次数": count}
+                            {"Object": key, "Count": count}
                             for key, count in sorted(object_freq.items(), key=lambda x: (-x[1], x[0]))
                         ]
                     )
                     _render_html_table(_stringify_dataframe(object_df))
                 else:
-                    st.markdown("<div class='glass'>暂无对象频率记录。</div>", unsafe_allow_html=True)
+                    st.markdown("<div class='glass'>No object frequency records yet.</div>", unsafe_allow_html=True)
 
-                st.markdown("#### 字段出现频率")
+                st.markdown("#### Field Frequency")
                 if field_freq:
                     field_df = pd.DataFrame(
                         [
-                            {"字段": key, "出现次数": count}
+                            {"Field": key, "Count": count}
                             for key, count in sorted(field_freq.items(), key=lambda x: (-x[1], x[0]))
                         ]
                     )
                     _render_html_table(_stringify_dataframe(field_df))
                 else:
-                    st.markdown("<div class='glass'>暂无字段频率记录。</div>", unsafe_allow_html=True)
+                    st.markdown("<div class='glass'>No field frequency records yet.</div>", unsafe_allow_html=True)
 
         _render_text_panel(
             details_title,
             details_for_view,
-            "当前还没有抓取到本工作流最终参数修改详情。",
+            "No final parameter changes have been captured for this workflow yet.",
             normalize_log_lines=True,
         )
 
 def _render_summary_page(snapshot: dict[str, Any], running: bool = False) -> None:
-    st.subheader("当前查看：并行工作流汇总")
+    st.subheader("Viewing: Parallel Workflow Summary")
     all_workflows = snapshot.get("workflows") or {}
     visible_ids = _visible_workflow_ids(snapshot)
     workflows = {workflow_id: all_workflows.get(workflow_id, {}) for workflow_id in visible_ids}
     plot_dir = str(snapshot.get("config", {}).get("plot_dir") or "")
     if not workflows:
-        _render_notice("暂无可汇总数据。")
+        _render_notice("No data is available to summarize.")
         return
 
     # 运行中时汇总页保持初始化静态视图，避免与单工作流页面内容交替渲染。
     if running:
-        st.markdown("### 并行工作流汇总可视化曲线")
-        _render_notice("运行中：汇总页已锁定为初始化视图，待全部工作流完成后统一更新。")
+        st.markdown("### Parallel Workflow Energy Curves")
+        _render_notice("Running: the summary is held in its initial view until all workflows finish.")
         _render_text_panel(
-            "系统配置消耗量",
+            "System Configuration Usage",
             None,
-            "运行中：汇总结果区域暂不更新。",
+            "Running: summary results are not updated yet.",
             normalize_log_lines=True,
         )
-        st.markdown("### 各工作流最优轮次对比")
-        _render_notice("运行中：该区域暂不更新。")
-        st.markdown("### 并行工作流最佳优化参数详情")
+        st.markdown("### Best Iteration Comparison")
+        _render_notice("Running: this section is not updated yet.")
+        st.markdown("### Best Parallel Workflow Parameters")
         st.markdown(
-            "<div class='glass'>运行中：该区域暂不更新，全部工作流完成后统一显示最终结果。</div>",
+            "<div class='glass'>Running: final results will appear here when all workflows finish.</div>",
             unsafe_allow_html=True,
         )
         return
@@ -277,16 +277,16 @@ def _render_summary_page(snapshot: dict[str, Any], running: bool = False) -> Non
     # skip all chart/table preparation to keep the first summary-tab click instant.
     has_any_history = any((wf.get("iteration_history") or []) for wf in workflows.values())
     if not has_any_history:
-        st.markdown("### 并行工作流汇总可视化曲线")
-        _render_notice("尚未产生可汇总的迭代数据。启动后将自动显示曲线。")
+        st.markdown("### Parallel Workflow Energy Curves")
+        _render_notice("No iteration data is available yet. Curves will appear automatically after starting.")
         _render_text_panel(
-            "系统配置消耗量",
+            "System Configuration Usage",
             None,
-            "等待并行汇总日志输出。",
+            "Waiting for parallel summary logs.",
             normalize_log_lines=True,
         )
-        st.markdown("### 各工作流最优轮次对比")
-        _render_notice("尚无可对比的最优轮次结果。")
+        st.markdown("### Best Iteration Comparison")
+        _render_notice("There are no best iteration results to compare yet.")
         return
 
     # Only pass minimal numeric fields needed by the chart builder.
@@ -307,27 +307,27 @@ def _render_summary_page(snapshot: dict[str, Any], running: bool = False) -> Non
     }
     summary_curve = _build_all_workflows_progressive_curve(curve_input)
     if summary_curve is not None:
-        st.markdown("### 并行工作流汇总可视化曲线")
+        st.markdown("### Parallel Workflow Energy Curves")
         _render_summary_curve_header(sorted(workflows.keys()))
         st.altair_chart(summary_curve, width='stretch')
     else:
-        _render_notice("正在准备并行汇总曲线数据，生成后会自动显示完整图像。")
+        _render_notice("Preparing parallel summary curve data. The chart will appear automatically when ready.")
 
     summary_total_energy_curve = _build_all_workflows_total_energy_curve(workflows)
     if summary_total_energy_curve is not None:
-        st.markdown("### 并行工作流总建筑能耗可视化曲线")
+        st.markdown("### Parallel Workflow Total Site Energy")
         _render_summary_total_energy_curve_header(sorted(workflows.keys()))
         st.altair_chart(summary_total_energy_curve, width='stretch')
     else:
-        _render_notice("正在准备并行总建筑能耗曲线数据，生成后会自动显示完整图像。")
+        _render_notice("Preparing parallel total energy curve data. The chart will appear automatically when ready.")
 
     _export_summary_curve_images(plot_dir, workflows)
 
     summary_log_payload = _fallback_global_summary_log(snapshot)
     _render_text_panel(
-        "系统配置消耗量",
+        "System Configuration Usage",
         summary_log_payload,
-        "等待并行汇总日志输出。",
+        "Waiting for parallel summary logs.",
         normalize_log_lines=True,
     )
 
@@ -346,18 +346,18 @@ def _render_summary_page(snapshot: dict[str, Any], running: bool = False) -> Non
 
         rows.append(
             {
-                "工作流": workflow_id,
-                "最优轮次": best_iteration,
-                "总建筑能耗(kWh)": _fmt_with_pct(best_metrics.get("total_site_energy_kwh", 0), baseline_metrics.get("total_site_energy_kwh", 0)),
-                "EUI(kWh/m²)": _fmt_with_pct(best_metrics.get("eui_kwh_per_m2", 0), baseline_metrics.get("eui_kwh_per_m2", 0)),
-                "制冷能耗(kWh/m²)": _fmt_with_pct(best_metrics.get("total_cooling_kwh", 0), baseline_metrics.get("total_cooling_kwh", 0)),
-                "供暖能耗(kWh/m²)": _fmt_with_pct(best_metrics.get("total_heating_kwh", 0), baseline_metrics.get("total_heating_kwh", 0)),
+                "Workflow": workflow_id,
+                "Best Iteration": best_iteration,
+                "Total Site Energy (kWh)": _fmt_with_pct(best_metrics.get("total_site_energy_kwh", 0), baseline_metrics.get("total_site_energy_kwh", 0)),
+                "EUI (kWh/m²)": _fmt_with_pct(best_metrics.get("eui_kwh_per_m2", 0), baseline_metrics.get("eui_kwh_per_m2", 0)),
+                "Cooling Energy (kWh/m²)": _fmt_with_pct(best_metrics.get("total_cooling_kwh", 0), baseline_metrics.get("total_cooling_kwh", 0)),
+                "Heating Energy (kWh/m²)": _fmt_with_pct(best_metrics.get("total_heating_kwh", 0), baseline_metrics.get("total_heating_kwh", 0)),
             }
         )
 
     summary_df = pd.DataFrame(rows)
     if summary_df.empty:
-        _render_notice("暂无可汇总数据。")
+        _render_notice("No data is available to summarize.")
         return
 
     valid_rows = []
@@ -372,28 +372,28 @@ def _render_summary_page(snapshot: dict[str, Any], running: bool = False) -> Non
         global_best_workflow = min(valid_rows, key=lambda item: item[1])[0]
 
     if global_best_workflow:
-        summary_df["全局最佳标识"] = summary_df["工作流"].apply(lambda wf: "✅" if wf == global_best_workflow else "")
+        summary_df["Global Best"] = summary_df["Workflow"].apply(lambda wf: "Best" if wf == global_best_workflow else "")
     else:
-        summary_df["全局最佳标识"] = ""
+        summary_df["Global Best"] = ""
 
     summary_df = summary_df[
         [
-            "工作流",
-            "最优轮次",
-            "总建筑能耗(kWh)",
-            "EUI(kWh/m²)",
-            "制冷能耗(kWh/m²)",
-            "供暖能耗(kWh/m²)",
-            "全局最佳标识",
+            "Workflow",
+            "Best Iteration",
+            "Total Site Energy (kWh)",
+            "EUI (kWh/m²)",
+            "Cooling Energy (kWh/m²)",
+            "Heating Energy (kWh/m²)",
+            "Global Best",
         ]
     ]
 
-    st.markdown("### 各工作流最优轮次对比")
+    st.markdown("### Best Iteration Comparison")
     summary_display_df = _stringify_dataframe(summary_df)
     _render_html_table(summary_display_df)
 
     if global_best_workflow:
-        st.markdown(f"<div class='best-workflow-banner'>全局最佳工作流：{global_best_workflow}</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='best-workflow-banner'>Global Best Workflow: {global_best_workflow}</div>", unsafe_allow_html=True)
         workflow_snapshot = workflows.get(global_best_workflow, {})
         # Only show detailed best-workflow section when finished; during running
         # it shows the same heavy content as individual workflow pages which is
@@ -403,11 +403,11 @@ def _render_summary_page(snapshot: dict[str, Any], running: bool = False) -> Non
                 global_best_workflow,
                 workflow_snapshot,
                 keep_total_summary_block=True,
-                details_title="并行工作流最佳优化参数详情",
+                details_title="Best Parallel Workflow Parameters",
                 summary_log_payload=summary_log_payload,
             )
     else:
-        _render_notice("尚无法判断全局最佳工作流（可能仍在运行初期）。")
+        _render_notice("The global best workflow cannot be determined yet.")
 
 def _render_iteration_buttons(selected_workflow: str, workflow_snapshot: dict[str, Any], selected_iteration: int | None) -> int | None:
     max_iterations = int(workflow_snapshot.get("max_iterations", 0) or 0)
@@ -415,7 +415,7 @@ def _render_iteration_buttons(selected_workflow: str, workflow_snapshot: dict[st
     if max_iterations < 0:
         return selected_iteration
 
-    st.markdown("### 迭代轮次切换")
+    st.markdown("### Iteration Selection")
     total_buttons = max_iterations + 1  # 包含第0轮基准
     cols = st.columns(total_buttons)
     result = selected_iteration
@@ -437,47 +437,47 @@ def _render_iteration_buttons(selected_workflow: str, workflow_snapshot: dict[st
                     web_state["last_ui_action_ts"] = time.time()
 
     st.markdown(
-        "<div class='status-legend'><span class='status-pill done'>🔵 已产生该轮数据（第0轮为基准模拟）</span><span class='status-pill pending'>🔴 尚未到该轮</span></div>",
+        "<div class='status-legend'><span class='status-pill done'>Available iteration data (iteration 0 is the baseline)</span><span class='status-pill pending'>Not reached yet</span></div>",
         unsafe_allow_html=True,
     )
     return result
 
 def _render_plan_metrics_panel(payload: dict[str, Any] | None) -> None:
-    st.markdown("### 建议指标")
+    st.markdown("### Suggestion Metrics")
     if not payload:
-        st.markdown("<div class='glass'>等待本轮输出建议指标（丰富度/对象类别/相似度）。</div>", unsafe_allow_html=True)
+        st.markdown("<div class='glass'>Waiting for this iteration's suggestion metrics.</div>", unsafe_allow_html=True)
         return
 
     lines = []
     if payload.get("unique_fields") is not None:
-        lines.append(f"字段类别（对象.字段去重）：{payload['unique_fields']} 项")
+        lines.append(f"Unique object.field pairs: {payload['unique_fields']}")
     if payload.get("object_categories") is not None:
-        lines.append(f"对象类别：{payload['object_categories']} 个")
+        lines.append(f"Object categories: {payload['object_categories']}")
     if payload.get("similarity_pct") is not None:
-        lines.append(f"与上一轮字段重复率：{payload['similarity_pct']:.1f}%")
+        lines.append(f"Field overlap with the previous iteration: {payload['similarity_pct']:.1f}%")
     if payload.get("overlap_count") is not None and payload.get("overlap_total") is not None:
-        lines.append(f"重复字段计数：{payload['overlap_count']}/{payload['overlap_total']}")
+        lines.append(f"Overlapping fields: {payload['overlap_count']}/{payload['overlap_total']}")
     if not lines and payload.get("line"):
         lines.append(str(payload["line"]))
 
     content = "<br/>".join(html.escape(line) for line in lines)
-    st.caption(f"更新时间 {payload.get('updated_at', '-')} | 第{payload.get('iteration', 0)}轮")
+    st.caption(f"Updated {payload.get('updated_at', '-')} | Iteration {payload.get('iteration', 0)}")
     st.markdown(f"<div class='glass metrics-bold-block'>{content}</div>", unsafe_allow_html=True)
 
 def _render_round_stats_panel(payload: dict[str, Any] | None) -> None:
-    st.markdown("### 本轮修改统计")
+    st.markdown("### Iteration Change Statistics")
     if not payload:
-        st.markdown("<div class='glass'>等待本轮修改统计（修改对象总数/修改字段总数）。</div>", unsafe_allow_html=True)
+        st.markdown("<div class='glass'>Waiting for this iteration's change statistics.</div>", unsafe_allow_html=True)
         return
 
     obj_count = payload.get("modified_objects")
     field_count = payload.get("modified_fields")
-    st.caption(f"更新时间 {payload.get('updated_at', '-')} | 第{payload.get('iteration', 0)}轮")
+    st.caption(f"Updated {payload.get('updated_at', '-')} | Iteration {payload.get('iteration', 0)}")
     st.markdown(
         """
         <div class='glass'>
-            <div class='metric-box'><div class='metric-box-title'>修改对象总数</div><div class='metric-box-value'>{obj}</div></div>
-            <div class='metric-box'><div class='metric-box-title'>修改字段总数</div><div class='metric-box-value'>{field}</div></div>
+            <div class='metric-box'><div class='metric-box-title'>Modified Objects</div><div class='metric-box-value'>{obj}</div></div>
+            <div class='metric-box'><div class='metric-box-title'>Modified Fields</div><div class='metric-box-value'>{field}</div></div>
         </div>
         """.format(
             obj=(obj_count if obj_count is not None else "-"),
@@ -487,13 +487,13 @@ def _render_round_stats_panel(payload: dict[str, Any] | None) -> None:
     )
 
 def _render_baseline_panel(workflow_snapshot: dict[str, Any]) -> None:
-    st.markdown("### 第0轮（基准模拟）")
+    st.markdown("### Iteration 0 (Baseline Simulation)")
     baseline_payload = workflow_snapshot.get("baseline_log")
     if not baseline_payload or not baseline_payload.get("text"):
-        st.markdown("<div class='glass'>等待基准模拟日志输出（initial_baseline）。</div>", unsafe_allow_html=True)
+        st.markdown("<div class='glass'>Waiting for baseline simulation logs (initial_baseline).</div>", unsafe_allow_html=True)
         return
 
-    st.caption(f"更新时间 {baseline_payload.get('updated_at', '-')} | 第0轮")
+    st.caption(f"Updated {baseline_payload.get('updated_at', '-')} | Iteration 0")
     baseline_text = str(baseline_payload.get("text", ""))
     baseline_lines = _split_timestamp_log_lines(baseline_text)
     if baseline_lines and _strip_log_prefix(baseline_lines[0]) == "":
@@ -508,22 +508,22 @@ def _pick_iteration_payload(history: list[dict[str, Any]], iteration: int) -> di
 
 def _render_runtime_hint(status: str, workflow_snapshot: dict[str, Any]) -> None:
     if status == "idle":
-        _render_notice("等待启动：请先上传 IDF 和 EPW 文件并输入 API Key，然后点击启动按钮。")
+        _render_notice("Waiting to start: upload IDF and EPW files, enter an API key, then start optimization.")
         return
     if status == "starting":
-        _render_notice("准备中：正在初始化并行工作流与日志捕获。")
+        _render_notice("Preparing: initializing parallel workflows and log capture.")
         return
     if status == "error":
-        _render_notice("运行中断：可查看上方错误信息并重新启动。", kind="error")
+        _render_notice("Run interrupted: review the error above and start again.", kind="error")
         return
 
     current_iteration = int(workflow_snapshot.get("current_iteration", 0) or 0)
     max_iterations = int(workflow_snapshot.get("max_iterations", DEFAULT_MAX_ITERATIONS) or DEFAULT_MAX_ITERATIONS)
-    latest_status = str(workflow_snapshot.get("latest_status", "正在处理中...") or "正在处理中...")
+    latest_status = str(workflow_snapshot.get("latest_status", "Processing...") or "Processing...")
     status_time = workflow_snapshot.get("status_updated_at")
-    prefix = f"第 {current_iteration} 轮（最大 {max_iterations} 轮，早停自动结束）"
+    prefix = f"Iteration {current_iteration} of {max_iterations} (stops early when conditions are met)"
     if status_time:
-        _render_notice(f"{prefix} | {latest_status} | 更新时间 {status_time}")
+        _render_notice(f"{prefix} | {latest_status} | Updated {status_time}")
     else:
         _render_notice(f"{prefix} | {latest_status}")
 
@@ -531,9 +531,9 @@ def _render_runtime_hint(status: str, workflow_snapshot: dict[str, Any]) -> None
 def _table_column_config(dataframe: pd.DataFrame) -> dict[str, Any]:
     config = {}
     for column in dataframe.columns:
-        if column in {"轮次", "最优轮次", "工作流", "全局最佳标识", "最优迭代标识"}:
+        if column in {"Iteration", "Best Iteration", "Workflow", "Global Best", "Best Iteration Marker"}:
             width = "small"
-        elif "路径" in column:
+        elif "Path" in column:
             width = "large"
         else:
             width = "medium"

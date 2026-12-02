@@ -67,15 +67,15 @@ def _build_metrics_dataframe(iteration_history: list[dict[str, Any]]) -> pd.Data
 
         rows.append(
             {
-                "轮次": int(item.get("iteration", 0) or 0),
-                "总建筑能耗(kWh)": total,
+                "Iteration": int(item.get("iteration", 0) or 0),
+                "Total Site Energy (kWh)": total,
                 "EUI(kWh/m²)": eui,
-                "制冷能耗(kWh/m²)": cooling,
-                "供暖能耗(kWh/m²)": heating,
-                "总建筑能耗节能幅度(%)": _pct(total_delta, base_total),
-                "EUI节能幅度(%)": _pct(eui_delta, base_eui),
-                "制冷节能幅度(%)": _pct(cooling_delta, base_cooling),
-                "供暖节能幅度(%)": _pct(heating_delta, base_heating),
+                "Cooling Energy (kWh/m²)": cooling,
+                "Heating Energy (kWh/m²)": heating,
+                "Total Site Energy Savings (%)": _pct(total_delta, base_total),
+                "EUI Savings (%)": _pct(eui_delta, base_eui),
+                "Cooling Savings (%)": _pct(cooling_delta, base_cooling),
+                "Heating Savings (%)": _pct(heating_delta, base_heating),
             }
         )
     return pd.DataFrame(rows)
@@ -86,38 +86,38 @@ def _build_progressive_curve(dataframe: pd.DataFrame, workflow_id: str):
 
     melted = pd.DataFrame(
         {
-            "轮次": list(dataframe["轮次"]) + list(dataframe["轮次"]),
-            "数值": list(dataframe["制冷能耗(kWh/m²)"]) + list(dataframe["供暖能耗(kWh/m²)"]),
-            "指标": ["制冷能耗"] * len(dataframe) + ["供暖能耗"] * len(dataframe),
+            "Iteration": list(dataframe["Iteration"]) + list(dataframe["Iteration"]),
+            "Value": list(dataframe["Cooling Energy (kWh/m²)"]) + list(dataframe["Heating Energy (kWh/m²)"]),
+            "Metric": ["Cooling Energy"] * len(dataframe) + ["Heating Energy"] * len(dataframe),
         }
     )
 
-    rounds = sorted({int(value) for value in dataframe["轮次"].tolist()})
+    rounds = sorted({int(value) for value in dataframe["Iteration"].tolist()})
     chart = (
         alt.Chart(melted)
         .mark_line(point=alt.OverlayMarkDef(size=64, filled=True), strokeWidth=2.2)
         .encode(
             x=alt.X(
-                "轮次:O",
-                title="迭代轮次",
+                "Iteration:O",
+                title="Iteration",
                 sort=rounds,
                 axis=alt.Axis(labelAngle=0, labelFontSize=13, titleFontSize=15, labelPadding=6, titlePadding=10, titleFontWeight="bold"),
             ),
             y=alt.Y(
-                "数值:Q",
-                title="能耗 (kWh/m²)",
+                "Value:Q",
+                title="Energy (kWh/m²)",
                 axis=alt.Axis(labelFontSize=13, titleFontSize=15, labelPadding=6, titlePadding=10, tickCount=6, titleFontWeight="bold"),
             ),
             color=alt.Color(
-                "指标:N",
-                scale=alt.Scale(domain=["制冷能耗", "供暖能耗"], range=["#1F77B4", "#E67E22"]),
+                "Metric:N",
+                scale=alt.Scale(domain=["Cooling Energy", "Heating Energy"], range=["#1F77B4", "#E67E22"]),
                 legend=None,
             ),
             strokeDash=alt.StrokeDash(
-                "指标:N",
-                scale=alt.Scale(domain=["制冷能耗", "供暖能耗"], range=[[1, 0], [8, 4]]),
+                "Metric:N",
+                scale=alt.Scale(domain=["Cooling Energy", "Heating Energy"], range=[[1, 0], [8, 4]]),
             ),
-            tooltip=["轮次:O", "指标:N", alt.Tooltip("数值:Q", format=".4f")],
+            tooltip=["Iteration:O", "Metric:N", alt.Tooltip("Value:Q", format=".4f")],
         )
     )
     return _style_chart(chart, 350)
@@ -126,11 +126,11 @@ def _build_total_energy_curve(dataframe: pd.DataFrame, workflow_id: str):
     if dataframe.empty:
         return None
 
-    rounds = sorted({int(value) for value in dataframe["轮次"].tolist()})
+    rounds = sorted({int(value) for value in dataframe["Iteration"].tolist()})
     curve_df = pd.DataFrame(
         {
-            "轮次": list(dataframe["轮次"]),
-            "总建筑能耗(kWh)": list(dataframe["总建筑能耗(kWh)"]),
+            "Iteration": list(dataframe["Iteration"]),
+            "Total Site Energy (kWh)": list(dataframe["Total Site Energy (kWh)"]),
         }
     )
     chart = (
@@ -138,17 +138,17 @@ def _build_total_energy_curve(dataframe: pd.DataFrame, workflow_id: str):
         .mark_line(point=alt.OverlayMarkDef(size=64, filled=True), strokeWidth=2.2, color="#2A9D8F")
         .encode(
             x=alt.X(
-                "轮次:O",
-                title="迭代轮次",
+                "Iteration:O",
+                title="Iteration",
                 sort=rounds,
                 axis=alt.Axis(labelAngle=0, labelFontSize=13, titleFontSize=15, labelPadding=6, titlePadding=10, titleFontWeight="bold"),
             ),
             y=alt.Y(
-                "总建筑能耗(kWh):Q",
-                title="总建筑能耗 (kWh)",
+                "Total Site Energy (kWh):Q",
+                title="Total Site Energy (kWh)",
                 axis=alt.Axis(labelFontSize=13, titleFontSize=15, labelPadding=6, titlePadding=10, tickCount=6, titleFontWeight="bold"),
             ),
-            tooltip=["轮次:O", alt.Tooltip("总建筑能耗(kWh):Q", format=".4f")],
+            tooltip=["Iteration:O", alt.Tooltip("Total Site Energy (kWh):Q", format=".4f")],
         )
     )
     return _style_chart(chart, 330)
@@ -161,15 +161,15 @@ def _build_all_workflows_progressive_curve(workflows: dict[str, dict[str, Any]])
         if dataframe.empty:
             continue
         for _, row in dataframe.iterrows():
-            rows.append({"工作流": workflow_id, "轮次": int(row["轮次"]), "指标": "制冷能耗", "数值": float(row["制冷能耗(kWh/m²)"])})
-            rows.append({"工作流": workflow_id, "轮次": int(row["轮次"]), "指标": "供暖能耗", "数值": float(row["供暖能耗(kWh/m²)"])})
+            rows.append({"Workflow": workflow_id, "Iteration": int(row["Iteration"]), "Metric": "Cooling Energy", "Value": float(row["Cooling Energy (kWh/m²)"])})
+            rows.append({"Workflow": workflow_id, "Iteration": int(row["Iteration"]), "Metric": "Heating Energy", "Value": float(row["Heating Energy (kWh/m²)"])})
 
     if not rows:
         return None
 
     curve_df = pd.DataFrame(rows)
-    rounds = sorted({int(value) for value in curve_df["轮次"].tolist()})
-    workflow_ids = sorted({str(value) for value in curve_df["工作流"].tolist()})
+    rounds = sorted({int(value) for value in curve_df["Iteration"].tolist()})
+    workflow_ids = sorted({str(value) for value in curve_df["Workflow"].tolist()})
     color_range = [WORKFLOW_PALETTE[index % len(WORKFLOW_PALETTE)] for index in range(len(workflow_ids))]
 
     chart = (
@@ -177,27 +177,27 @@ def _build_all_workflows_progressive_curve(workflows: dict[str, dict[str, Any]])
         .mark_line(point=alt.OverlayMarkDef(size=56, filled=True), strokeWidth=2.0)
         .encode(
             x=alt.X(
-                "轮次:O",
-                title="迭代轮次",
+                "Iteration:O",
+                title="Iteration",
                 sort=rounds,
                 axis=alt.Axis(labelAngle=0, labelFontSize=13, titleFontSize=15, labelPadding=6, titlePadding=10, titleFontWeight="bold"),
             ),
             y=alt.Y(
-                "数值:Q",
-                title="能耗 (kWh/m²)",
+                "Value:Q",
+                title="Energy (kWh/m²)",
                 axis=alt.Axis(labelFontSize=13, titleFontSize=15, labelPadding=6, titlePadding=10, tickCount=6, titleFontWeight="bold"),
             ),
             color=alt.Color(
-                "工作流:N",
+                "Workflow:N",
                 scale=alt.Scale(domain=workflow_ids, range=color_range),
                 legend=None,
             ),
             strokeDash=alt.StrokeDash(
-                "指标:N",
-                scale=alt.Scale(domain=["制冷能耗", "供暖能耗"], range=[[1, 0], [8, 4]]),
+                "Metric:N",
+                scale=alt.Scale(domain=["Cooling Energy", "Heating Energy"], range=[[1, 0], [8, 4]]),
                 legend=None,
             ),
-            tooltip=["工作流:N", "轮次:O", "指标:N", alt.Tooltip("数值:Q", format=".4f")],
+            tooltip=["Workflow:N", "Iteration:O", "Metric:N", alt.Tooltip("Value:Q", format=".4f")],
         )
     )
     return _style_chart(chart, 350)
@@ -212,9 +212,9 @@ def _build_all_workflows_total_energy_curve(workflows: dict[str, dict[str, Any]]
         for _, row in dataframe.iterrows():
             rows.append(
                 {
-                    "工作流": workflow_id,
-                    "轮次": int(row["轮次"]),
-                    "总建筑能耗(kWh)": float(row["总建筑能耗(kWh)"]),
+                    "Workflow": workflow_id,
+                    "Iteration": int(row["Iteration"]),
+                    "Total Site Energy (kWh)": float(row["Total Site Energy (kWh)"]),
                 }
             )
 
@@ -222,8 +222,8 @@ def _build_all_workflows_total_energy_curve(workflows: dict[str, dict[str, Any]]
         return None
 
     curve_df = pd.DataFrame(rows)
-    rounds = sorted({int(value) for value in curve_df["轮次"].tolist()})
-    workflow_ids = sorted({str(value) for value in curve_df["工作流"].tolist()})
+    rounds = sorted({int(value) for value in curve_df["Iteration"].tolist()})
+    workflow_ids = sorted({str(value) for value in curve_df["Workflow"].tolist()})
     color_range = [WORKFLOW_PALETTE[index % len(WORKFLOW_PALETTE)] for index in range(len(workflow_ids))]
 
     chart = (
@@ -231,22 +231,22 @@ def _build_all_workflows_total_energy_curve(workflows: dict[str, dict[str, Any]]
         .mark_line(point=alt.OverlayMarkDef(size=56, filled=True), strokeWidth=2.0)
         .encode(
             x=alt.X(
-                "轮次:O",
-                title="迭代轮次",
+                "Iteration:O",
+                title="Iteration",
                 sort=rounds,
                 axis=alt.Axis(labelAngle=0, labelFontSize=13, titleFontSize=15, labelPadding=6, titlePadding=10, titleFontWeight="bold"),
             ),
             y=alt.Y(
-                "总建筑能耗(kWh):Q",
-                title="总建筑能耗 (kWh)",
+                "Total Site Energy (kWh):Q",
+                title="Total Site Energy (kWh)",
                 axis=alt.Axis(labelFontSize=13, titleFontSize=15, labelPadding=6, titlePadding=10, tickCount=6, titleFontWeight="bold"),
             ),
             color=alt.Color(
-                "工作流:N",
+                "Workflow:N",
                 scale=alt.Scale(domain=workflow_ids, range=color_range),
                 legend=None,
             ),
-            tooltip=["工作流:N", "轮次:O", alt.Tooltip("总建筑能耗(kWh):Q", format=".4f")],
+            tooltip=["Workflow:N", "Iteration:O", alt.Tooltip("Total Site Energy (kWh):Q", format=".4f")],
         )
     )
     return _style_chart(chart, 330)
@@ -275,10 +275,10 @@ def _export_workflow_curve_images(plot_dir: str, workflow_id: str, dataframe: pd
     _, plt = _prepare_matplotlib()
 
     safe_workflow_id = _sanitize_export_name(workflow_id)
-    rounds = list(dataframe["轮次"].astype(int))
-    cooling = list(dataframe["制冷能耗(kWh/m²)"].astype(float))
-    heating = list(dataframe["供暖能耗(kWh/m²)"].astype(float))
-    total_energy = list(dataframe["总建筑能耗(kWh)"].astype(float))
+    rounds = list(dataframe["Iteration"].astype(int))
+    cooling = list(dataframe["Cooling Energy (kWh/m²)"].astype(float))
+    heating = list(dataframe["Heating Energy (kWh/m²)"].astype(float))
+    total_energy = list(dataframe["Total Site Energy (kWh)"].astype(float))
 
     fig, ax = plt.subplots(figsize=(10, 6))
     ax.plot(rounds, cooling, color="#1F77B4", linestyle="-", marker="o", linewidth=2.4, label="Cooling")
@@ -330,9 +330,9 @@ def _export_summary_curve_images(plot_dir: str, workflows: dict[str, dict[str, A
     color_map = plt.get_cmap("tab10")
     for index, (workflow_id, dataframe) in enumerate(valid_workflows):
         color = color_map(index % 10)
-        rounds = list(dataframe["轮次"].astype(int))
-        cooling = list(dataframe["制冷能耗(kWh/m²)"].astype(float))
-        heating = list(dataframe["供暖能耗(kWh/m²)"].astype(float))
+        rounds = list(dataframe["Iteration"].astype(int))
+        cooling = list(dataframe["Cooling Energy (kWh/m²)"].astype(float))
+        heating = list(dataframe["Heating Energy (kWh/m²)"].astype(float))
         ax.plot(rounds, cooling, color=color, linestyle="-", marker="o", linewidth=2.2, label=f"{workflow_id} Cooling")
         ax.plot(rounds, heating, color=color, linestyle="--", marker="s", linewidth=2.2, label=f"{workflow_id} Heating")
     ax.set_title("Parallel Workflow Cooling/Heating Curves")
@@ -347,8 +347,8 @@ def _export_summary_curve_images(plot_dir: str, workflows: dict[str, dict[str, A
     fig_total, ax_total = plt.subplots(figsize=(12, 7))
     for index, (workflow_id, dataframe) in enumerate(valid_workflows):
         color = color_map(index % 10)
-        rounds = list(dataframe["轮次"].astype(int))
-        total_energy = list(dataframe["总建筑能耗(kWh)"].astype(float))
+        rounds = list(dataframe["Iteration"].astype(int))
+        total_energy = list(dataframe["Total Site Energy (kWh)"].astype(float))
         ax_total.plot(rounds, total_energy, color=color, linestyle="-", marker="o", linewidth=2.2, label=workflow_id)
     ax_total.set_title("Parallel Workflow Total Site Energy Curves")
     ax_total.set_xlabel("Iteration")
@@ -371,14 +371,14 @@ def _render_summary_curve_header(workflow_ids: list[str]) -> None:
         f"""
         <div class='chart-shell-header'>
             <div></div>
-            <div class='chart-shell-title'>并行工作流冷暖能耗迭代曲线</div>
+            <div class='chart-shell-title'>Parallel Workflow Cooling and Heating Curves</div>
             <div class='chart-shell-legend chart-shell-legend-stack'>
                 <div class='chart-shell-legend-row'>
                     {''.join(workflow_items)}
                 </div>
                 <div class='chart-shell-legend-row'>
-                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-cooling'></span>制冷能耗（实线）</span>
-                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-heating'></span>供暖能耗（虚线）</span>
+                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-cooling'></span>Cooling Energy (solid)</span>
+                    <span class='chart-shell-legend-item'><span class='chart-shell-legend-line chart-shell-legend-heating'></span>Heating Energy (dashed)</span>
                 </div>
             </div>
         </div>
@@ -398,7 +398,7 @@ def _render_summary_total_energy_curve_header(workflow_ids: list[str]) -> None:
         f"""
         <div class='chart-shell-header'>
             <div></div>
-            <div class='chart-shell-title'>并行工作流总建筑能耗迭代曲线</div>
+            <div class='chart-shell-title'>Parallel Workflow Total Site Energy Curves</div>
             <div class='chart-shell-legend'>
                 {''.join(workflow_items)}
             </div>
