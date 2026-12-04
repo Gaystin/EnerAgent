@@ -175,20 +175,6 @@
         "隔热"
       ]
     },
-    "U-Factor": {
-      "description": "传热系数(U值)：表示窗户的保温性能，值越低隔热性能越好",
-      "unit": "W/m²K",
-      "range": [
-        0.1,
-        6
-      ],
-      "semantic": "值越低，保温性能越好，冬季热损失越少",
-      "related_concept": [
-        "U值",
-        "传热系数",
-        "保温"
-      ]
-    },
     "Visible_Transmittance": {
       "description": "可见光透射率：进入室内的自然采光比例",
       "unit": "无量纲 (0-1)",
@@ -201,6 +187,20 @@
         "可见光",
         "采光",
         "透光"
+      ]
+    },
+    "UFactor": {
+      "description": "传热系数(U值)：表示窗户的保温性能，值越低隔热性能越好",
+      "unit": "W/m²K",
+      "range": [
+        0.1,
+        6
+      ],
+      "semantic": "值越低，保温性能越好，冬季热损失越少",
+      "related_concept": [
+        "U值",
+        "传热系数",
+        "保温"
       ]
     }
   },
@@ -897,7 +897,7 @@
         "制冷除湿"
       ]
     },
-    "Zone_Heating_Design_Supply_Air_Humidity_Ratio_Difference": {
+    "Zone_Humidification_Design_Supply_Air_Humidity_Ratio_Difference": {
       "description": "供暖设计送风含湿比差值",
       "unit": "kgWater/kgDryAir",
       "range": [
@@ -1260,19 +1260,6 @@
         "出口温度"
       ]
     },
-    "U-Factor_Times_Area_Value": {
-      "description": "传热系数乘面积值",
-      "unit": "W/K",
-      "range": [
-        0,
-        100000
-      ],
-      "semantic": "值越高，盘管换热能力越强，但也可能提高负荷传递",
-      "related_concept": [
-        "换热",
-        "U值乘面积"
-      ]
-    },
     "Design_Water_Temperature_Difference": {
       "description": "设计水侧温差",
       "unit": "°C",
@@ -1284,6 +1271,19 @@
       "related_concept": [
         "温差",
         "水侧温差"
+      ]
+    },
+    "UFactor_Times_Area_Value": {
+      "description": "传热系数乘面积值",
+      "unit": "W/K",
+      "range": [
+        0,
+        100000
+      ],
+      "semantic": "值越高，盘管换热能力越强，但也可能提高负荷传递",
+      "related_concept": [
+        "换热",
+        "U值乘面积"
       ]
     }
   },
@@ -1631,13 +1631,13 @@
       ]
     },
     "Zone_Maximum_Outdoor_Air_Fraction": {
-      "description": "区域最大室外空气分数",
+      "description": "定容时区域新风占总送风量的比例上限",
       "unit": "无量纲 (0-1)",
       "range": [
         0,
         1
       ],
-      "semantic": "值越高，系统允许更多室外空气参与混合，通常增加新风负荷",
+      "semantic": "该字段限制定容时新风占总送风量的比例；降低上限可能为满足新风需求而增大总送风量，增加风机和再热能耗。不能将降低此值直接视为节能，应结合系统定容与模拟结果判断",
       "related_concept": [
         "新风",
         "室外空气比例"
@@ -1870,19 +1870,6 @@
         "最大新风"
       ]
     },
-    "Economizer_Maximum_Limit_Dry-Bulb_Temperature": {
-      "description": "经济器最大干球温度限制",
-      "unit": "°C",
-      "range": [
-        -20,
-        50
-      ],
-      "semantic": "值越高，经济器可用范围越大，可能增加新风侧利用时长",
-      "related_concept": [
-        "经济器",
-        "温度限制"
-      ]
-    },
     "Economizer_Maximum_Limit_Enthalpy": {
       "description": "经济器最大焓值限制",
       "unit": "kJ/kg",
@@ -1909,19 +1896,6 @@
         "露点限制"
       ]
     },
-    "Economizer_Minimum_Limit_Dry-Bulb_Temperature": {
-      "description": "经济器最小干球温度限制",
-      "unit": "°C",
-      "range": [
-        -30,
-        40
-      ],
-      "semantic": "值越高，经济器的低温限制越宽松，可能影响冬季新风控制",
-      "related_concept": [
-        "经济器",
-        "温度限制"
-      ]
-    },
     "High_Humidity_Outdoor_Air_Flow_Ratio": {
       "description": "高湿度室外空气流量比例",
       "unit": "无量纲",
@@ -1934,23 +1908,35 @@
         "湿度",
         "新风比例"
       ]
+    },
+    "Economizer_Maximum_Limit_DryBulb_Temperature": {
+      "description": "经济器最大干球温度限制",
+      "unit": "°C",
+      "range": [
+        -20,
+        50
+      ],
+      "semantic": "值越高，经济器可用范围越大，可能增加新风侧利用时长",
+      "related_concept": [
+        "经济器",
+        "温度限制"
+      ]
+    },
+    "Economizer_Minimum_Limit_DryBulb_Temperature": {
+      "description": "经济器最小干球温度限制",
+      "unit": "°C",
+      "range": [
+        -30,
+        40
+      ],
+      "semantic": "值越高，经济器的低温限制越宽松，可能影响冬季新风控制",
+      "related_concept": [
+        "经济器",
+        "温度限制"
+      ]
     }
   },
   "Coil:Cooling:DX:SingleSpeed": {
-    "Design_Air_Flow_Rate": {
-      "description": "设计空气流量",
-      "unit": "m³/s",
-      "range": [
-        0,
-        100
-      ],
-      "semantic": "直冷冷却盘管的设计供风流量，影响制冷效率与换热能力",
-      "related_concept": [
-        "流量",
-        "制冷",
-        "盘管"
-      ]
-    },
     "Gross_Rated_Total_Cooling_Capacity": {
       "description": "额定总制冷容量",
       "unit": "W",
@@ -1978,7 +1964,21 @@
         "除湿"
       ]
     },
-    "Gross_Rated_COP": {
+    "Rated_Air_Flow_Rate": {
+      "description": "额定空气流量",
+      "unit": "m³/s",
+      "range": [
+        0,
+        100
+      ],
+      "semantic": "直膨冷却盘管的额定空气流量，影响制冷效率与换热能力",
+      "related_concept": [
+        "流量",
+        "制冷",
+        "盘管"
+      ]
+    },
+    "Gross_Rated_Cooling_COP": {
       "description": "额定能效比",
       "unit": "无量纲",
       "range": [
@@ -1994,21 +1994,7 @@
     }
   },
   "SetpointManager:MixedAir": {
-    "Design_Excursion_Delta_Temperature": {
-      "description": "设计偏差温度",
-      "unit": "°C",
-      "range": [
-        0,
-        10
-      ],
-      "semantic": "混合空气管理器的控制偏差，影响混合空气温度的精度",
-      "related_concept": [
-        "温度控制",
-        "混合空气",
-        "偏差"
-      ]
-    },
-    "Reference_Setpoint_Temperature_Node_Name": {
+    "Reference_Setpoint_Node_Name": {
       "description": "参考设置值温度节点",
       "unit": "节点名称",
       "semantic": "混合空气控制的参考温度节点，通常为送风温度节点",
@@ -2027,16 +2013,6 @@
       "related_concept": [
         "系统名称",
         "HVAC"
-      ]
-    },
-    "Design_Specification_Outdoor_Air_Object_Name": {
-      "description": "设计新风规范对象名称",
-      "unit": "对象引用",
-      "semantic": "指向新风规范对象，定义系统的新风比例与标准",
-      "related_concept": [
-        "新风规范",
-        "新风量",
-        "通风"
       ]
     }
   },
@@ -2218,7 +2194,7 @@
         "风机能耗"
       ]
     },
-    "Fan_Power_at_Design_Air_Flow_Rate": {
+    "Design_Fan_Power": {
       "description": "设计风量下风机功率",
       "unit": "W",
       "range": [
@@ -2366,19 +2342,6 @@
         "加湿电耗",
         "电加湿"
       ]
-    },
-    "Rated_Air_Volume_Flow_Rate": {
-      "description": "额定空气体积流量",
-      "unit": "m³/s",
-      "range": [
-        0,
-        100
-      ],
-      "semantic": "影响加湿器适配的风量工况范围",
-      "related_concept": [
-        "风量",
-        "加湿工况"
-      ]
     }
   },
   "ZoneVentilation:DesignFlowRate": {
@@ -2393,19 +2356,6 @@
       "related_concept": [
         "机械通风",
         "新风负荷"
-      ]
-    },
-    "Flow_Rate_per_Zone_Floor_Area": {
-      "description": "按面积定义的通风流量密度",
-      "unit": "m³/s-m²",
-      "range": [
-        0,
-        0.01
-      ],
-      "semantic": "值越低通风负荷通常越低",
-      "related_concept": [
-        "面积新风",
-        "通风密度"
       ]
     },
     "Flow_Rate_per_Person": {
@@ -2458,6 +2408,19 @@
       "related_concept": [
         "风机效率",
         "通风节能"
+      ]
+    },
+    "Flow_Rate_per_Floor_Area": {
+      "description": "按面积定义的通风流量密度",
+      "unit": "m³/s-m²",
+      "range": [
+        0,
+        0.01
+      ],
+      "semantic": "值越低通风负荷通常越低",
+      "related_concept": [
+        "面积新风",
+        "通风密度"
       ]
     }
   },
@@ -2580,6 +2543,21 @@
         "死区控制",
         "启停频率"
       ]
+    },
+    "Off_Cycle_Parasitic_Fuel_Consumption_Rate": {
+      "description": "停机寄生燃料功率",
+      "unit": "W",
+      "semantic": "通过减少待机燃料消耗节能，保持热水需求和供水温度"
+    },
+    "Off_Cycle_Loss_Coefficient_to_Ambient_Temperature": {
+      "description": "停机时罐体对环境散热系数",
+      "unit": "W/K",
+      "semantic": "加强罐体保温可降低此值及待机热损失"
+    },
+    "On_Cycle_Loss_Coefficient_to_Ambient_Temperature": {
+      "description": "加热时罐体对环境散热系数",
+      "unit": "W/K",
+      "semantic": "加强罐体保温可降低此值及加热期间热损失"
     }
   },
   "Fan:SystemModel": {
@@ -2596,6 +2574,20 @@
         "系统风机",
         "效率"
       ]
+    },
+    "Fan_Total_Efficiency": {
+      "description": "系统模型风机总效率",
+      "unit": "无量纲 (0-1)",
+      "range": [
+        0,
+        1
+      ],
+      "semantic": "在自动计算设计风机功率时，提高总效率可减少同等送风所需电功率；先检查功率计算方法"
+    },
+    "Design_Pressure_Rise": {
+      "description": "系统模型风机设计压升",
+      "unit": "Pa",
+      "semantic": "降低风道阻力可减少风机功耗，须保持所需送风量及克服系统阻力的能力"
     }
   },
   "Coil:Heating:Fuel": {
@@ -2630,7 +2622,7 @@
     }
   },
   "Coil:Cooling:DX:TwoSpeed": {
-    "High_Speed_Gross_Rated_COP": {
+    "High_Speed_Gross_Rated_Cooling_COP": {
       "description": "高速COP",
       "unit": "无量纲",
       "range": [
@@ -2643,7 +2635,7 @@
         "COP"
       ]
     },
-    "Low_Speed_Gross_Rated_COP": {
+    "Low_Speed_Gross_Rated_Cooling_COP": {
       "description": "低速COP",
       "unit": "无量纲",
       "range": [
@@ -2715,32 +2707,41 @@
       ]
     }
   },
-  "ZoneHVAC:EnergyRecoveryVentilator": {
-    "Sensible_Effectiveness": {
-      "description": "显热交换效率",
-      "unit": "无量纲 (0-1)",
-      "range": [
-        0.6,
-        0.85
-      ],
-      "semantic": "值越高新风热回收效果越好，直接降低供暖/制冷负荷",
-      "related_concept": [
-        "热回收",
-        "显热"
-      ]
+  "ZoneHVAC:EnergyRecoveryVentilator": {},
+  "Refrigeration:CompressorRack": {
+    "Design_Compressor_Rack_COP": {
+      "description": "制冷压缩机组设计COP",
+      "unit": "无量纲",
+      "semantic": "提高COP可在维持冷藏负荷和温度时减少压缩机能耗"
     },
-    "Latent_Effectiveness": {
-      "description": "潜热交换效率",
-      "unit": "无量纲 (0-1)",
-      "range": [
-        0,
-        0.8
-      ],
-      "semantic": "值越高湿负荷回收越充分，可明显降低冬季加湿和夏季除湿需求",
-      "related_concept": [
-        "热回收",
-        "潜热"
-      ]
+    "Design_Condenser_Fan_Power": {
+      "description": "冷凝器风机设计功率",
+      "unit": "W",
+      "semantic": "采用更高效风机可降低耗电，须维持冷凝器散热能力"
+    }
+  },
+  "Refrigeration:Case": {
+    "Operating_Case_Fan_Power_per_Unit_Length": {
+      "description": "冷柜运行风机单位长度功率",
+      "unit": "W/m",
+      "semantic": "高效风机可减少耗电及进入冷柜的热量，须维持空气循环"
+    },
+    "Standard_Case_Lighting_Power_per_Unit_Length": {
+      "description": "冷柜标准照明单位长度功率",
+      "unit": "W/m",
+      "semantic": "先确认实际照明功率和时刻表，再评估高效照明节能"
+    },
+    "Case_Defrost_Power_per_Unit_Length": {
+      "description": "冷柜除霜单位长度功率",
+      "unit": "W/m",
+      "semantic": "结合除霜类型和时刻表评估，保持除霜能力和冷藏温度"
+    }
+  },
+  "Chiller:Electric": {
+    "Nominal_COP": {
+      "description": "中央电制冷机名义COP",
+      "unit": "无量纲",
+      "semantic": "提高COP可降低相同冷量所需电耗，保持供冷容量和供水需求；结合部分负荷工况评估"
     }
   }
 }

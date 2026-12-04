@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import re
+from math import isfinite
+
+from eppy.modeleditor import IDF
 from typing import Dict, List, Optional, Set, Tuple
 
 from eneragent.agent.context.prompts import build_novelty_directive, build_retry_anti_repeat_directive, get_field_usage_summary
@@ -27,72 +30,29 @@ class EnergyPlusKnowledgeBase(IDDParser, FieldCatalog):
         # 缓存每个对象的可修改字段（通过检查IDF中的实际值）
         self._modifiable_fields_cache = {}
         if idf_path:
-            self._analyze_modifiable_fields(idf_path)
+            IDF.setiddname(idd_path)
+            self._analyze_modifiable_fields(IDF(idf_path))
 
-    def _analyze_modifiable_fields(self, idf_path: str):
-        """
-        分析IDF文件中各对象类型的哪些字段包含可修改的数值
-        这解决了"提出建议但无法执行"的问题：某些对象虽然存在，但其字段都是引用或关键字
-        
-        关键改进：对于关键词映射中的所有对象类型，都进行分析，而不仅限于IDF中出现的对象
-        """
-        try:
-            from eppy.modeleditor import IDF
-            IDF.setiddname(self.idd_path)
-            idf = IDF(idf_path)
-            self._ite_aircooled_present = False
-            
-            # 收集需要分析的所有对象类型：包括IDF中出现的以及关键词映射中引用的
-            objects_to_analyze = set(idf.idfobjects.keys())
-            
-            # 添加关键词映射中的所有对象类型
-            for obj_types in self.keyword_mapping.values():
-                objects_to_analyze.update(obj_types)
-            
-            for obj_type in objects_to_analyze:
-                if obj_type not in self._modifiable_fields_cache:
-                    modifiable_fields = set()
-                
-                obj_type_u = str(obj_type).upper()
-                if obj_type_u.startswith('ELECTRICEQUIPMENT:ITE'):
-                    self._ite_aircooled_present = True
-                    
-                    # 获取该类型的对象实例
-                    objs = idf.idfobjects.get(obj_type, [])
-                    if not objs:
-                        # 如果IDF中没有该对象的实例，仍然分析其定义（从objects_metadata中）
-                        # 这是关键：确保Construction等对象被识别为无可修改字段
-                        # 不分析字段内容，直接标记为0个可修改字段（保守做法）
-                        # 除非以后需要更精确的分析
-                        self._modifiable_fields_cache[obj_type] = set()
+    def _analyze_modifiable_fields(self, idf):
+        """Collect finite numeric fields from every instance in the current IDF."""
+        self._modifiable_fields_cache.clear()
+        self._ite_aircooled_present = False
+        for object_type, objects in idf.idfobjects.items():
+            if not objects:
+                continue
+            object_type = object_type.upper()
+            if object_type.startswith("ELECTRICEQUIPMENT:ITE"):
+                self._ite_aircooled_present = True
+            fields = set()
+            for obj in objects:
+                for field, value in zip(obj.fieldnames, obj.obj):
+                    try:
+                        numeric = float(value)
+                    except (TypeError, ValueError):
                         continue
-                    
-                    # 逐个检查该对象类型的所有字段。
-                    # 关键改进：不再只看第一个对象实例，避免因首个实例为 AutoSize/空值导致误判。
-                    # 只要同类型任一实例该字段为数值，即认为该字段具备可修改潜力。
-                    field_names = list(getattr(objs[0], 'fieldnames', []))
-                    for field_name in field_names:
-                        field_is_modifiable = False
-                        for obj in objs:
-                            try:
-                                field_value = getattr(obj, field_name, None)
-                                if field_value is None:
-                                    continue
-                                float(str(field_value))
-                                field_is_modifiable = True
-                                break
-                            except (ValueError, TypeError):
-                                continue
-                            except Exception:
-                                continue
-
-                        if field_is_modifiable:
-                            modifiable_fields.add(field_name)
-                    
-                    self._modifiable_fields_cache[obj_type] = modifiable_fields
-        except Exception:
-            # IDF加载失败或其他错误，跳过分析
-            pass
+                    if isfinite(numeric):
+                        fields.add(field)
+            self._modifiable_fields_cache[object_type] = fields
 
     def _is_ite_return_air_fraction_locked_field(self, object_type: str, field_name: str) -> bool:
         """ITE 场景下锁定 Lights.Return_Air_Fraction，防止其进入候选集或被修改。"""
@@ -114,7 +74,7 @@ class EnergyPlusKnowledgeBase(IDDParser, FieldCatalog):
         获取该对象类型已确认可修改的字段集合
         如果没有IDF分析数据，返回空集（安全做法）
         """
-        return self._modifiable_fields_cache.get(object_type, set())
+        return self._modifiable_fields_cache.get(object_type.upper(), set())
 
     def get_enhanced_context(self, user_request: str) -> Dict:
         """
@@ -132,8 +92,10 @@ class EnergyPlusKnowledgeBase(IDDParser, FieldCatalog):
         }
         
         for obj_type in matched_obj_types:
-            obj_info = self.get_object_info(obj_type)
             candidate_fields = self.match_fields_by_keywords(obj_type, user_request)
+            if self.idf_path and not candidate_fields:
+                continue
+            obj_info = self.get_object_info(obj_type)
             
             # 为每个字段添加语义信息
             fields_with_semantics = []

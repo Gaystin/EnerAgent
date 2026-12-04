@@ -7,7 +7,7 @@ class BuildingModeAnalysis:
         try:
             for ot in getattr(self.base_idf, 'idfobjects', {}) or {}:
                 ot_u = str(ot).upper()
-                if ot_u.startswith('ELECTRICEQUIPMENT:ITE'):
+                if ot_u.startswith('ELECTRICEQUIPMENT:ITE') and self.base_idf.idfobjects[ot]:
                     return True
         except Exception:
             return False

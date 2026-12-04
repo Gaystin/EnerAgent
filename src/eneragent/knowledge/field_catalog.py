@@ -109,7 +109,20 @@ class FieldCatalog:
             if keyword.lower() in user_request_lower:
                 matched_objects.update(obj_types)
         
-        # 如果没有匹配到，返回空列表
+        for object_type in (
+            "Coil:Heating:Fuel",
+            "Coil:Cooling:DX:TwoSpeed",
+            "WaterHeater:Mixed",
+            "Refrigeration:CompressorRack",
+            "Refrigeration:Case",
+            "WindowMaterial:SimpleGlazingSystem",
+            "Boiler:HotWater",
+            "Chiller:Electric",
+            "Fan:SystemModel",
+        ):
+            if self._get_modifiable_fields(object_type):
+                matched_objects.add(object_type)
+
         if not matched_objects:
             return []
         
@@ -159,54 +172,19 @@ class FieldCatalog:
         user_request_lower = user_request.lower()
         field_mapping = self._build_field_keyword_mapping()
         
-        if object_type not in field_mapping:
-            # 关键修改：如果没有预定义的字段映射，只返回该对象中实际可修改的字段
-            all_fields = self.objects_metadata.get(object_type, {}).get('fields', [])
-            
-            # 检查是否有IDF分析的可修改字段缓存数据
-            if object_type in self._modifiable_fields_cache:
-                # IDF已被分析，只返回实际可修改的数值字段
-                modifiable = self._modifiable_fields_cache[object_type]
-                return self._filter_locked_fields(object_type, [f for f in all_fields if f in modifiable])
-            else:
-                # 降级策略：没有IDF分析数据，返回所有字段
-                # （这会在系统应用修改时被过滤掉非数值字段）
-                return self._filter_locked_fields(object_type, all_fields)
-        
-        matched_fields = set()
-        for keyword, fields in field_mapping[object_type].items():
-            if keyword.lower() in user_request_lower:
-                matched_fields.update(fields)
-        
-        # 验证字段是否存在
-        valid_fields_in_object = self.objects_metadata.get(object_type, {}).get('fields', [])
-        matched_fields = [f for f in matched_fields if f in valid_fields_in_object]
+        available_fields = self.objects_metadata.get(object_type, {}).get("fields", [])
+        if self.idf_path:
+            modifiable = self._get_modifiable_fields(object_type)
+            available_fields = [field for field in available_fields if field in modifiable]
 
-        # 关键策略：关键词匹配字段仅作为“优先候选”，不再排他。
-        # 这样可避免例如 Material 命中“导热系数”后只剩 Conductivity，
-        # 仍保留 Thickness/Density 等可修改字段供LLM比较潜力。
-        if object_type in self._modifiable_fields_cache:
-            modifiable = self._modifiable_fields_cache.get(object_type, set())
-            supplemental_fields = [
-                f for f in valid_fields_in_object
-                if (f in modifiable) and (f not in matched_fields)
-            ]
-        else:
-            supplemental_fields = [f for f in valid_fields_in_object if f not in matched_fields]
-
-        matched_fields = self._filter_locked_fields(object_type, matched_fields)
-        supplemental_fields = self._filter_locked_fields(object_type, supplemental_fields)
-
-        if matched_fields:
-            return matched_fields + supplemental_fields
-
-        if object_type in self._modifiable_fields_cache:
-            modifiable = self._modifiable_fields_cache.get(object_type, set())
-            only_modifiable = [f for f in valid_fields_in_object if f in modifiable]
-            only_modifiable = self._filter_locked_fields(object_type, only_modifiable)
-            return only_modifiable if only_modifiable else self._filter_locked_fields(object_type, valid_fields_in_object)
-
-        return self._filter_locked_fields(object_type, valid_fields_in_object)
+        preferred_fields = {
+            field
+            for keyword, fields in field_mapping.get(object_type, {}).items()
+            if keyword.lower() in user_request_lower
+            for field in fields
+        }
+        ordered_fields = sorted(available_fields, key=lambda field: field not in preferred_fields)
+        return self._filter_locked_fields(object_type, ordered_fields)
 
     def get_object_info(self, object_type: str) -> Dict:
         """

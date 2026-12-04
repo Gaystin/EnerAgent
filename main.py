@@ -40,7 +40,7 @@ NUM_WORKFLOWS = 1
 MAX_ITERATIONS = 50
 TARGET_SAVING_PCT = 50.0
 CONVERGENCE_PATIENCE = 5
-CONVERGENCE_MIN_DELTA_PCT = 0.2
+CONVERGENCE_MIN_DELTA_PCT = 0.5
 RESULTS_DIR = "Results"
 LOG_DIR_NAME = "optimization_logs_并行"
 OPTIMIZATION_DIR_NAME = "optimization_results_并行"
@@ -75,7 +75,7 @@ class EnergyPlusWorkflow(
         optimization_mode="target",
         target_saving_pct=50.0,
         convergence_patience=5,
-        convergence_min_delta_pct=0.2,
+        convergence_min_delta_pct=CONVERGENCE_MIN_DELTA_PCT,
         auxiliary_file_paths=None,
     ):
         self.idf_path = idf_path
@@ -184,7 +184,7 @@ class EnergyPlusWorkflow(
                     iter_name = "initial_baseline"
                 else:
                     with self.workflows_lock:
-                        current_metrics = self.workflows[workflow_id]['best_metrics']
+                        current_metrics = self.workflows[workflow_id]['iteration_history'][-1]['metrics']
                     if not current_metrics:
                         self.logger.error(f"第{iteration}轮无有效指标，中断优化")
                         break

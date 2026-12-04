@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import re
 
+from eppy.bunchhelpers import makefieldname
+
 
 class IDDParser:
     def _parse_idd(self):
@@ -51,8 +53,7 @@ class IDDParser:
                     field_match = re.search(r'\\field\s+([^\n!]+)', line)
                     if field_match:
                         field_name = field_match.group(1).strip()
-                        # 标准化字段名（用下划线替换空格）
-                        field_name = field_name.replace(' ', '_')
+                        field_name = makefieldname(field_name)
                         current_fields.append(field_name)
                 
                 # 提取对象描述

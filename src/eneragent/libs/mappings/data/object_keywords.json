@@ -176,11 +176,11 @@
     "AirLoopHVAC"
   ],
   "供暖": [
-    "Heating:DesignDay",
+    "SizingPeriod:DesignDay",
     "ZoneHVAC:IdealLoadsAirSystem"
   ],
   "制冷": [
-    "Cooling:DesignDay",
+    "SizingPeriod:DesignDay",
     "ZoneHVAC:IdealLoadsAirSystem"
   ],
   "hvac": [

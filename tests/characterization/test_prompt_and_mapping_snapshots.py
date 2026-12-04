@@ -1,4 +1,4 @@
-"""Golden hashes lock the original prompt text and mapping data."""
+"""Golden hashes lock the expected prompt text and mapping data."""
 import hashlib
 import json
 
@@ -38,9 +38,9 @@ def _user_prompt(mode: str) -> str:
     )
 
 
-def test_system_prompts_match_original_text() -> None:
-    assert _text_hash(build_system_prompt("target", 50.0)) == "80bba4029390d8bb02fd0da3e81e0f2056c907be8804a4d6d54fc1958a8f5f4c"
-    assert _text_hash(build_system_prompt("convergence", None)) == "13d1e899b4edd549584fdba0fd2c81fd5a42a3e59d5d5992a366dbcb30a263d0"
+def test_system_prompts_match_expected_text() -> None:
+    assert _text_hash(build_system_prompt("target", 50.0)) == "7ff2f412546a21f51388a6f9eb734dede75848609e66fe0543bcd649b1356d2f"
+    assert _text_hash(build_system_prompt("convergence", None)) == "52cfd5b85af1793a88732f257a8c71bbfd253f1e5d6f2dbca5191645fbf61876"
 
 
 def test_target_system_prompt_uses_configured_saving_target() -> None:
@@ -55,12 +55,12 @@ def test_target_system_prompt_requires_explicit_saving_target() -> None:
         build_system_prompt("target", None)
 
 
-def test_user_prompts_match_original_text() -> None:
-    assert _text_hash(_user_prompt("target")) == "6143a9d7042257379e0cdebbbc0528f1b4ed8e10cf33315bd69b1229b5593a05"
-    assert _text_hash(_user_prompt("convergence")) == "308320c3a7d21a462a355909f61f71d6f10da150fbeb90de3ff4d7cce3027422"
+def test_user_prompts_match_expected_text() -> None:
+    assert _text_hash(_user_prompt("target")) == "ea2eb273bd245439a6e3f87de44451d2775df7870cd9234208eafa386a25a4d1"
+    assert _text_hash(_user_prompt("convergence")) == "fb1fc50a07d4219492dd7ca30e139ab5ad4cbfdab02647d07e463e207f509774"
 
 
-def test_mapping_data_matches_original_content() -> None:
-    assert _mapping_hash(build_keyword_mapping()) == "fe0e38a50e907ea62dc2042d6b87ca1f7a5d7f7c8f45c4fa98fdaa82bbca226f"
-    assert _mapping_hash(build_field_keyword_mapping()) == "39f8149c0667b060c999b7199091f0e1704ccd6e9182c5a5531393afeecf1ed0"
-    assert _mapping_hash(build_field_semantics()) == "f85937c70962720486f649a29d3785e9c5a2e5f92f67487db71399aa0f13cd02"
+def test_mapping_data_matches_expected_content() -> None:
+    assert _mapping_hash(build_keyword_mapping()) == "4e5692ea543ff366f729d3bd6620808c1e6c7e374dcd453560bee8ac552b3f8e"
+    assert _mapping_hash(build_field_keyword_mapping()) == "262138671c7f50630d0c68c15ee7a3e35bbc95738b76954e3ed1fe12f9456cc4"
+    assert _mapping_hash(build_field_semantics()) == "9200bbc846987dbcdf48f41d82a3e77e72552049d82740669fb1b4f4ec03fcb4"

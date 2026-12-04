@@ -138,6 +138,13 @@ class PhysicalRules:
         def _norm(s):
             return str(s).upper().replace(" ", "")
 
+        def _find_field_name(obj, candidate):
+            candidate_norm = _norm(candidate)
+            for fn in getattr(obj, 'fieldnames', []):
+                if _norm(fn) == candidate_norm:
+                    return fn
+            return candidate
+
         # 基础对象索引：用于读取未被修改字段的现值
         base_obj_lookup = {}
         for obj_type, objs in self.base_idf.idfobjects.items():
@@ -155,7 +162,7 @@ class PhysicalRules:
         try:
             ee_zero_blacklist = set()
             for (obj_type_u, obj_name_u), base_obj in list(base_obj_lookup.items()):
-                if not obj_type_u.startswith('ELECTRICEQUIPMENT'):
+                if obj_type_u != 'ELECTRICEQUIPMENT':
                     continue
                 # 读取关键功率字段，优先使用基准对象值
                 def _read_base_field(o, fld):
@@ -193,14 +200,6 @@ class PhysicalRules:
         except Exception:
             # 预扫描非关键，不阻塞主流程
             pass
-
-        # 提前定义辅助函数，避免前向引用问题
-        def _find_field_name(obj, candidate):
-            candidate_norm = _norm(candidate)
-            for fn in getattr(obj, 'fieldnames', []):
-                if _norm(fn) == candidate_norm:
-                    return fn
-            return candidate
 
         def _get_value(obj_type_u, obj_name_u, field_name):
             key = (obj_type_u, obj_name_u, field_name.upper())
@@ -301,6 +300,24 @@ class PhysicalRules:
             if lock_key in (getattr(self, 'field_locks', {}) or {}):
                 # 恢复为旧值并标记原因
                 _set_value(obj_type_u, obj_name_u, upd.get('field'), upd.get('old_value'), 'locked_field_no_further_changes')
+
+        # Lights 与 ElectricEquipment 各种功率表示累计最多降低50%，以第0轮原始值为基准。
+        for upd in target_updates:
+            obj_type_u = str(upd.get('type', '')).upper()
+            field_name = upd.get('field', '')
+            if obj_type_u not in ('LIGHTS', 'ELECTRICEQUIPMENT') or str(field_name).upper() not in (
+                'WATTS_PER_FLOOR_AREA', 'LIGHTING_LEVEL', 'DESIGN_LEVEL', 'WATTS_PER_PERSON'
+            ):
+                continue
+            obj_name_u = str(upd.get('name', '')).upper()
+            baseline_obj = baseline_obj_lookup.get((obj_type_u, obj_name_u))
+            if baseline_obj is None:
+                continue
+            baseline_field = _find_field_name(baseline_obj, field_name)
+            min_allowed = float(getattr(baseline_obj, baseline_field)) * 0.50
+            if float(upd['value']) < min_allowed:
+                _set_value(obj_type_u, obj_name_u, field_name, min_allowed,
+                           f'{obj_type_u.lower()}_{str(field_name).lower()}_cumulative_min_50pct')
 
         # 处理 ZoneInfiltration 相关累计与豁免约束
         infiltration_fields = set([
@@ -471,14 +488,36 @@ class PhysicalRules:
         # ========== 针对 ElectricEquipment 的 Fraction 字段总和约束（防止 Sum of Fractions > 1） ==========
         # ElectricEquipment 中常见的 fraction 字段：Fraction_Radiant, Fraction_Latent, Fraction_Lost
         # 这里必须在分支外先初始化，后面的通用 Fraction 约束也会复用它。
-        max_sum = 0.999
+        max_sum = 1.0
         building_mode = str(getattr(self, 'current_building_mode', '冷热均衡') or '冷热均衡')
+        # 按实际区域关联识别无HVAC设备，不依赖房间或设备名称关键词。
+        conditioned_zones = {
+            str(obj.Zone_Name).upper()
+            for obj in self.base_idf.idfobjects.get('ZONEHVAC:EQUIPMENTCONNECTIONS', [])
+        }
+        zone_memberships = {
+            str(obj.Name).upper(): {str(obj.Name).upper()}
+            for obj in self.base_idf.idfobjects.get('ZONE', [])
+        }
+        for obj in self.base_idf.idfobjects.get('ZONELIST', []):
+            zone_memberships[str(obj.Name).upper()] = {
+                str(name).upper() for name in obj.fieldvalues[2:] if name
+            }
+        for obj in self.base_idf.idfobjects.get('SPACE', []):
+            zone_memberships[str(obj.Name).upper()] = {str(obj.Zone_Name).upper()}
+        for obj in self.base_idf.idfobjects.get('SPACELIST', []):
+            zone_memberships[str(obj.Name).upper()] = set().union(*(
+                zone_memberships[str(name).upper()] for name in obj.fieldvalues[2:] if name
+            ))
         ee_keys = set()
         for upd in target_updates:
             if str(upd.get('type', '')).upper() == 'ELECTRICEQUIPMENT':
                 ee_keys.add((str(upd.get('type', '')).upper(), str(upd.get('name', '')).upper()))
 
         for obj_type_u, obj_name_u in ee_keys:
+            equipment_obj = base_obj_lookup[(obj_type_u, obj_name_u)]
+            region_name = str(equipment_obj.Zone_or_ZoneList_or_Space_or_SpaceList_Name).upper()
+            preserve_lost = bool(zone_memberships[region_name] - conditioned_zones)
             for upd in list(target_updates):
                 if str(upd.get('type', '')).upper() != obj_type_u or str(upd.get('name', '')).upper() != obj_name_u:
                     continue
@@ -487,6 +526,11 @@ class PhysicalRules:
                 proposed = _to_float(upd.get('value'))
                 previous = _to_float(upd.get('old_value'))
                 if proposed is None or previous is None:
+                    continue
+                if preserve_lost:
+                    if proposed != previous:
+                        _set_value(obj_type_u, obj_name_u, 'Fraction_Lost', previous,
+                                   'unconditioned_zone_preserve_fraction_lost')
                     continue
                 if building_mode == '供暖主导' and proposed > previous:
                     _set_value(obj_type_u, obj_name_u, 'Fraction_Lost', previous, 'heating_dominant_fraction_lost_only_decrease')
@@ -522,7 +566,7 @@ class PhysicalRules:
             modified_flags = {
                 'Fraction_Radiant': bool(fr_mod),
                 'Fraction_Latent': bool(fl_mod),
-                'Fraction_Lost': bool(fo_mod),
+                'Fraction_Lost': bool(fo_mod) and not preserve_lost,
             }
 
             values = {
@@ -868,6 +912,12 @@ class PhysicalRules:
                     # 防止热阻过低（需要足够的隔热性）或过高（不物理）
                     # 实际范围 [0.001, 5.31]，设置约束范围 [0.0001, 20]
                     r_min, r_max = 0.0001, 20.0
+                    baseline_material = baseline_obj_lookup.get((obj_type_u, obj_name_u))
+                    if r_mod and baseline_material is not None:
+                        baseline_field = _find_field_name(baseline_material, 'Thermal_Resistance')
+                        baseline_r = float(getattr(baseline_material, baseline_field))
+                        r_min = max(r_min, baseline_r * 0.50)
+                        r_max = min(r_max, baseline_r * 1.50)
                     if r_num < r_min:
                         _set_value(obj_type_u, obj_name_u, 'Thermal_Resistance', r_min,
                                   'thermal_resistance_out_of_bounds_minimum')
@@ -893,7 +943,7 @@ class PhysicalRules:
             coil_constraints = {
                 'Maximum_Water_Flow_Rate': (0.00001, 100.0, '水流量必须在 [0.00001, 100] m³/s'),
                 'Rated_Capacity': (0.1, 10000000.0, '额定容量必须在 [0.1, 10M] W'),
-                'U-Factor_Times_Area_Value': (0.01, 100000.0, 'UA值必须在 [0.01, 100k] W/K'),
+                'UFactor_Times_Area_Value': (0.01, 100000.0, 'UA值必须在 [0.01, 100k] W/K'),
                 'Design_Water_Temperature_Difference': (0.1, 50.0, '设计水温差必须在 [0.1, 50] °C'),
             }
 
@@ -1047,8 +1097,8 @@ class PhysicalRules:
                             people_count = 0
                             for (otype2, oname2), base_obj2 in baseline_obj_lookup.items():
                                 if str(otype2).upper().startswith('PEOPLE'):
-                                    # 试图读取其 Zone_or_ZoneList_Name 字段并匹配
-                                    pzone_fn = _find_field_name(base_obj2, 'Zone_or_ZoneList_Name')
+                                    # 读取24.2版人员所属区域字段并匹配。
+                                    pzone_fn = _find_field_name(base_obj2, 'Zone_or_ZoneList_or_Space_or_SpaceList_Name')
                                     try:
                                         pzone = getattr(base_obj2, pzone_fn, '')
                                     except Exception:

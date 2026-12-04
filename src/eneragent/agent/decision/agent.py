@@ -22,7 +22,7 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
         self._update_building_mode_context(metrics)
 
         if not self.client:
-            self.logger.error("OpenAI客户端未初始化")
+            self.logger.error("OpenRouter客户端未初始化")
             return None
 
         user_request = self._build_optimization_request(metrics, iteration)
@@ -153,7 +153,8 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
         system_prompt += (
             f"\n\n【建筑模式约束】当前基准建筑模式为：{mode}。"
             f"供暖/制冷能耗比={ratio_text}。"
-            f"供暖主导时降低 Fraction_Lost，制冷主导时提高 Fraction_Lost，"
+            f"仅对连接HVAC的区域，供暖主导时降低 Fraction_Lost，制冷主导时提高 Fraction_Lost；"
+            f"无HVAC区域的 ElectricEquipment.Fraction_Lost 保持原值，包括设备通过 ZoneList、Space 或 SpaceList 关联到这些区域的情况。"
             f"同时将 Fraction_Radiant 视为同类热分配字段保持谨慎，冷热均衡时避免频繁反向调整。"
             f"Zone_Cooling_Design_Supply_Air_Temperature 与 Zone_Heating_Design_Supply_Air_Temperature"
             f" 的累积偏移分别不得超过初始值 +2°C / -2°C。"
@@ -417,11 +418,11 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
         workflow_id = getattr(self._log_context, 'workflow_id', None) or getattr(self, 'current_workflow_id', None)
         iteration_in_context = getattr(self._log_context, 'iteration', None)
         llm_start = perf_counter()
-        self.logger.info(f"\n🤖 【调用LLM】第{call_index}次调用 - 模型: gpt-5.4")
+        self.logger.info(f"\n🤖 【调用LLM】第{call_index}次调用 - 模型: openai/gpt-5.4")
 
         try:
             response = self.client.chat.completions.create(
-                model="gpt-5.4",
+                model="openai/gpt-5.4",
                 temperature=temperature,
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -530,8 +531,8 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
             self.knowledge_base = None
 
         try:
-            self.client = OpenAI(api_key=api_key.strip())
-            self.logger.info("✓ OpenAI客户端初始化成功")
+            self.client = OpenAI(api_key=api_key.strip(), base_url="https://openrouter.ai/api/v1")
+            self.logger.info("✓ OpenRouter客户端初始化成功")
         except Exception as exc:
-            self.logger.error(f"初始化OpenAI失败: {exc}")
+            self.logger.error(f"初始化OpenRouter失败: {exc}")
             self.client = None

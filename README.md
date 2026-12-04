@@ -68,7 +68,7 @@ Location: `src/eneragent/agent/decision/`
 
 - Retrieves available objects, fields, ranges, and current values from the IDD and knowledge base.
 - Combines climate, heating/cooling mode, historical effectiveness, target gaps, and field constraints into the applicable prompt.
-- Calls the OpenAI API to generate a structured optimization plan.
+- Calls OpenRouter using the OpenAI SDK to generate a structured optimization plan.
 - Parses and validates the plan and repairs its format when necessary.
 - Falls back to the original default proposal logic when the LLM does not return an executable plan.
 
@@ -173,7 +173,7 @@ LLM-IDf-EnergyPlus-WorkFlow-main/
 - Windows.
 - Python `3.11` or later.
 - EnergyPlus `24.2`. The program first checks `EnergyPlusV24-2-0/energyplus.exe` under each disk root, then checks the system `PATH`.
-- An API key that can call the OpenAI API.
+- An OpenRouter API key for `openai/gpt-5.4`.
 
 The IDF and EnergyPlus major version should match. The program uses `Energy+.idd` from the automatically located EnergyPlus installation directory.
 
@@ -285,7 +285,7 @@ early_stop_enabled = True
 target_saving_pct = 50.0
 early_stop_min_iterations = 2
 convergence_patience = 5
-convergence_min_delta_pct = 0.2
+convergence_min_delta_pct = 0.5
 max_iterations_cap = 50
 ```
 
@@ -311,7 +311,7 @@ optimizer = EnergyPlusWorkflow(
     ...,
     optimization_mode="convergence",
     convergence_patience=5,
-    convergence_min_delta_pct=0.2,
+    convergence_min_delta_pct=0.5,
 )
 optimizer.run_optimization_loop(max_iterations=40)
 ```

@@ -26,7 +26,6 @@ venv/
 # EnerAgent local inputs and runtime output
 /in_v24.2.idf
 /weather/
-/.web_runtime/
 /web/
 /Results/
 

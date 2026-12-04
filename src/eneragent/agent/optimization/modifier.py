@@ -73,9 +73,9 @@ class IDFModifier:
             output_idf = os.path.join(self.optimization_dir, f"{self.current_workflow_id}_iteration_{iteration}_optimized.idf")
         else:
             output_idf = os.path.join(self.optimization_dir, f"iteration_{iteration}_optimized.idf")
-        self._execute_modifications(refined_plan, output_idf, self.current_idf_path)
-        
-        if os.path.exists(output_idf):
+        written_path = self._execute_modifications(refined_plan, output_idf, self.current_idf_path)
+
+        if written_path:
             self.logger.info(f"✓ 优化修改完成: {output_idf}")
             self.current_idf_path = output_idf
             return output_idf
@@ -134,6 +134,7 @@ class IDFModifier:
         默认策略：同一对象类型下的同字段修改，应用到全部实例，避免漏改。
         """
         target_updates = []
+        self.last_round_fields = set()
         skipped_noop_count = 0
 
         current_workflow_id = getattr(self, 'current_workflow_id', None)
@@ -339,22 +340,6 @@ class IDFModifier:
         if skipped_noop_count > 0:
             self.logger.info(f"[无效修改过滤] 本轮共跳过{skipped_noop_count}项原值=目标值的无效修改")
 
-        parameter_detail_lines = self._format_parameter_detail_lines(target_updates)
-        if current_workflow_id and current_workflow_id in self.workflows:
-            self.workflows[current_workflow_id]['last_parameter_detail_lines'] = list(parameter_detail_lines)
-            self.workflows[current_workflow_id]['last_parameter_updates'] = [
-                {
-                    'type': upd.get('type'),
-                    'name': upd.get('name'),
-                    'field': upd.get('field'),
-                    'old_value': upd.get('old_value'),
-                    'value': upd.get('value'),
-                    'coefficient': upd.get('coefficient'),
-                    'expression': upd.get('expression'),
-                }
-                for upd in target_updates
-            ]
-
         # ========== 【修改摘要】先于【计划修改】输出 ==========
         self.logger.info("\n" + "="*100)
         self.logger.info("【修改摘要】汇总 - 快速查看修改概览")
@@ -428,161 +413,77 @@ class IDFModifier:
         # ========== END 修改摘要和计划修改输出 ==========
 
         try:
-            with open(source_idf_path, 'r', encoding='utf-8') as f:
+            with open(source_idf_path, 'r', encoding='utf-8', newline='') as f:
                 lines = f.readlines()
         except UnicodeDecodeError:
-            with open(source_idf_path, 'r', encoding='latin-1') as f:
+            with open(source_idf_path, 'r', encoding='latin-1', newline='') as f:
                 lines = f.readlines()
 
-        new_lines = []
-        current_obj_type = None
-        current_obj_name = None
-        in_object = False
-        
+        source_text = ''.join(lines)
         updates_map = {}
         for item in target_updates:
-            t = item['type'].upper()
-            n = item['name'].upper()
-            f = item['field'].upper()
-            if t not in updates_map:
-                updates_map[t] = {}
-            if n not in updates_map[t]:
-                updates_map[t][n] = {}
-            updates_map[t][n][f] = item['value']
+            key = (item['type'].upper(), item['name'].upper(), item['field'].upper())
+            updates_map[key] = item
 
-        # 记录都有哪些计划修改
-        planned_modifications_count = sum(len(v) for u in updates_map.values() for v in u.values())
+        planned_modifications_count = len(updates_map)
         self.logger.info(f"\n计划修改总数: {planned_modifications_count}")
         executed_modifications = set()
         locked_skipped = set()
+        replacements = []
+        object_counts = {}
+        target_types = {key[0] for key in updates_map}
+        tokens = []
+        token_parts = []
 
-        for line in lines:
-            stripped = line.strip()
-            
-            if not in_object and stripped and not stripped.startswith('!'):
-                parts = stripped.split('!')[0].strip().split(',')
-                possible_type = parts[0].strip().replace(';', '')
-                
-                if possible_type.upper() in updates_map:
-                    current_obj_type = possible_type.upper()
-                    in_object = True
-                    current_obj_name = "N/A"
-                else:
-                    if ',' in stripped or ';' in stripped:
-                        in_object = True
-                        current_obj_type = "UNKNOWN"
-                        current_obj_name = "N/A"
+        # IDF 的字段顺序由 IDD 确定；注释仅用于展示，不参与字段定位。
+        # 保留每个值的字符位置，只替换值，其他空白、注释和分隔符原样保留。
+        for match in re.finditer(r"![^\r\n]*|[,;]|[^!,;]+", source_text):
+            part = match.group()
+            if part.startswith('!'):
+                continue
+            if part not in (',', ';'):
+                token_parts.append(match)
+                continue
 
-            if in_object:
-                if ';' in line.split('!')[0]:
-                    in_object = False
-                
-                # 对象名识别：只识别精确的特定注释，避免子串误匹配
-                # 大多数对象的第一个字段是 "!- Name"
-                # 但某些对象的第一个字段不同，需要特殊处理
-                if "!- Name" in line:
-                    val_part = line.split('!')[0].strip()
-                    val_part = val_part.replace(',', '').replace(';', '').strip()
-                    current_obj_name = val_part.upper()
-                elif "!- Zone or ZoneList Name" in line and current_obj_type == "SIZING:ZONE":
-                    # Sizing:Zone特殊处理：第一个字段是Zone or ZoneList Name
-                    val_part = line.split('!')[0].strip()
-                    val_part = val_part.replace(',', '').replace(';', '').strip()
-                    current_obj_name = val_part.upper()
-                elif "!- AirLoop Name" in line and current_obj_type == "SIZING:SYSTEM":
-                    # Sizing:System特殊处理：第一个字段是AirLoop Name
-                    val_part = line.split('!')[0].strip()
-                    val_part = val_part.replace(',', '').replace(';', '').strip()
-                    current_obj_name = val_part.upper()
-                elif "!- Plant or Condenser Loop Name" in line and current_obj_type == "SIZING:PLANT":
-                    # Sizing:Plant特殊处理：第一个字段是Plant or Condenser Loop Name
-                    val_part = line.split('!')[0].strip()
-                    val_part = val_part.replace(',', '').replace(';', '').strip()
-                    current_obj_name = val_part.upper()
-                
-                if current_obj_type in updates_map:
-                    if '!' in line:
-                        comment_part = line.split('!')[1].strip()
-                        if comment_part.startswith('- '):
-                            field_comment = comment_part[2:].strip().upper()
-                        else:
-                            field_comment = comment_part.upper()
-                        
-                        target_fields = updates_map[current_obj_type].get(current_obj_name, {})
-                        
-                        matched_val = None
-                        matched_field_key = None
-                        norm_comment = self._normalize_field_label(field_comment)
-                        for target_field_key, target_val in target_fields.items():
-                            norm_target = self._normalize_field_label(target_field_key)
-                            if norm_target == norm_comment:
-                                matched_val = target_val
-                                matched_field_key = target_field_key
-                                break
-                        
-                        if matched_val is not None:
-                            # ITE 场景下硬锁 Lights.Return_Air_Fraction，禁止任何修改
-                            if self._is_ite_return_air_fraction_locked(current_obj_type, matched_field_key):
-                                self.logger.info(
-                                    f"  [跳过修改-ITE锁定] {current_obj_type} ({current_obj_name}): {matched_field_key} - ITE 场景下该字段禁止修改"
-                                )
-                                new_lines.append(line)
-                                continue
+            meaningful = [m for m in token_parts if m.group().strip()]
+            if meaningful:
+                first, last = meaningful[0], meaningful[-1]
+                value_start = first.start() + len(first.group()) - len(first.group().lstrip())
+                value_end = last.start() + len(last.group().rstrip())
+            else:
+                value_start = value_end = match.start()
+            value_text = ''.join(m.group() for m in token_parts).strip()
+            tokens.append((value_text, value_start, value_end))
+            token_parts = []
+            if part != ';':
+                continue
 
-                            # 关键词限制检查：某些字段需要建议中包含特定关键词才能修改
-                            if not self._check_modification_allowed(current_obj_type, matched_field_key):
-                                self.logger.info(
-                                    f"  [跳过修改] {current_obj_type} ({current_obj_name}): {matched_field_key} "
-                                    f"- 建议中未包含必需的关键词，不允许修改此字段"
-                                )
-                                new_lines.append(line)
-                                continue
-                            # 检查字段锁（若字段被锁定则跳过修改）
-                            lock_key_full = f"{current_obj_type}.{current_obj_name}.{matched_field_key.upper()}"
-                            if lock_key_full in (getattr(self, 'field_locks', {}) or {}):
-                                self.logger.info(
-                                    f"  [跳过修改-已锁定] {current_obj_type} ({current_obj_name}): {matched_field_key} - 字段已锁定，禁止进一步修改"
-                                )
-                                new_lines.append(line)
-                                # 记录被锁定跳过的计划修改，不计入未找到字段的警告
-                                exec_key_locked = f"{current_obj_type}_{current_obj_name}_{matched_field_key}"
-                                locked_skipped.add(exec_key_locked)
-                                continue
-                            
-                            idx_bang = line.find('!')
-                            if idx_bang == -1:
-                                original_content = line
-                                comment_full = ''
-                            else:
-                                original_content = line[:idx_bang]
-                                comment_full = line[idx_bang:]
+            object_type = tokens[0][0].upper()
+            object_index = object_counts.get(object_type, 0)
+            object_counts[object_type] = object_index + 1
+            if object_type in target_types:
+                obj = self.base_idf.idfobjects[object_type][object_index]
+                object_name = self._get_object_identifier(obj).upper()
+                for index, (_, value_start, value_end) in enumerate(tokens[1:], 1):
+                    field_name = obj.fieldnames[index].upper()
+                    key = (object_type, object_name, field_name)
+                    if key not in updates_map:
+                        continue
+                    lock_key = f"{object_type}.{object_name}.{field_name}"
+                    if (self._is_ite_return_air_fraction_locked(object_type, field_name)
+                            or not self._check_modification_allowed(object_type, field_name)
+                            or lock_key in (getattr(self, 'field_locks', {}) or {})):
+                        locked_skipped.add(key)
+                        self.logger.info(f"  [跳过修改-规则限制] {object_type} ({object_name}): {field_name}")
+                        continue
+                    value = updates_map[key]['value']
+                    replacements.append((value_start, value_end, str(value)))
+                    executed_modifications.add(key)
+                    self.logger.info(f"  [文本替换成功] {object_type} ({object_name}): {field_name} -> {value}")
+            tokens = []
 
-                            m = re.match(r"^(\s*)([-+]?\d*\.?\d+(?:[Ee][-+]?\d+)?)(\s*)([,;].*)$", original_content.rstrip('\r\n'))
-                            if m:
-                                leading = m.group(1)
-                                spaces_after = m.group(3)
-                                rest = m.group(4)
-                                new_original_content = f"{leading}{matched_val}{spaces_after}{rest}"
-                            else:
-                                parts = original_content.rstrip('\r\n').split(',', 1)
-                                sep = ','
-                                if len(parts) == 1:
-                                    parts = original_content.rstrip('\r\n').split(';', 1)
-                                    sep = ';'
-                                if len(parts) == 2:
-                                    leading = parts[0][:len(parts[0]) - len(parts[0].lstrip())]
-                                    tail = parts[1]
-                                    new_original_content = f"{leading}{matched_val}{sep}{tail}"
-                                else:
-                                    new_original_content = original_content.rstrip('\r\n')
-
-                            new_line = new_original_content + comment_full
-                            line = new_line
-                            exec_key = f"{current_obj_type}_{current_obj_name}_{matched_field_key}"
-                            executed_modifications.add(exec_key)
-                            self.logger.info(f"  [文本替换成功] {current_obj_type} ({current_obj_name}): {matched_field_key} -> {matched_val}")
-
-            new_lines.append(line)
+        for start, end, value in sorted(replacements, reverse=True):
+            source_text = source_text[:start] + value + source_text[end:]
 
         # 检查是否有计划修改没有被执行
         self.logger.info(f"\n已执行修改数: {len(executed_modifications)}")
@@ -595,25 +496,40 @@ class IDFModifier:
             self.logger.warning("  2. 优化建议中提出的对象不符合当前支持的对象类型")
             self.logger.warning("  3. 字段名大小写或格式不匹配")
 
-        with open(output_idf_path, 'w', encoding='utf-8') as f:
-            f.writelines(new_lines)
+        if not executed_modifications:
+            return
+
+        with open(output_idf_path, 'w', encoding='utf-8', newline='') as f:
+            f.write(source_text)
         self.logger.info(f"算例已保存至: {output_idf_path}")
         
         # ========== 本轮修改统计（仅列出已执行的修改） ==========
         # 构造已执行修改的详细列表并传入打印函数，避免把计划修改直接当作已执行修改列出
-        executed_updates = []
-        try:
-            for u in target_updates:
-                key = f"{u.get('type','').upper()}_{u.get('name','').upper()}_{u.get('field','').upper()}"
-                if key in executed_modifications:
-                    executed_updates.append(u)
-        except Exception:
-            executed_updates = []
+        executed_updates = [
+            update for key, update in updates_map.items() if key in executed_modifications
+        ]
+
+        parameter_detail_lines = self._format_parameter_detail_lines(executed_updates)
+        if current_workflow_id and current_workflow_id in self.workflows:
+            self.workflows[current_workflow_id]['last_parameter_detail_lines'] = list(parameter_detail_lines)
+            self.workflows[current_workflow_id]['last_parameter_updates'] = [
+                {
+                    'type': upd.get('type'),
+                    'name': upd.get('name'),
+                    'field': upd.get('field'),
+                    'old_value': upd.get('old_value'),
+                    'value': upd.get('value'),
+                    'coefficient': upd.get('coefficient'),
+                    'expression': upd.get('expression'),
+                }
+                for upd in executed_updates
+            ]
 
         self._print_modification_statistics(executed_updates)
         
         # ========== 更新字段修改频率统计 ==========
-        self._update_field_modification_history(target_updates)
+        self._update_field_modification_history(executed_updates)
+        return output_idf_path
 
     def _execute_modifications(self, plan, output_idf_path, source_idf_path):
         """执行实际的 IDF 修改"""

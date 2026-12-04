@@ -96,7 +96,7 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
 当前阶段我们重点参考以下优化方向，**请采用激进但合理的参数调整**。每轮应至少涉及4个不同对象族，优先覆盖过去较少使用的对象与字段组合。
 
 1. **照明功率密度优化（对象：Lights）**
-   - 可修改字段：`Watts_per_Zone_Floor_Area`（W/m²，照明功率密度）、`Watts_per_Person`（W/人）、`Lighting_Level`（W，总照明功率）、`Return_Air_Fraction`（回风热量比例）
+   - 可修改字段：`Watts_per_Floor_Area`（W/m²，照明功率密度）、`Watts_per_Person`（W/人）、`Lighting_Level`（W，总照明功率）、`Return_Air_Fraction`（回风热量比例）
    - 参数范围：照明功率密度可降低30-50%；现代LED照明：办公室5-8 W/m²，走廊3-5 W/m²；旧建筑典型值10-15 W/m²
    - 物理含义：降低照明功率密度可同时减少电耗和室内热负荷，对供冷能耗有双重削减效果
 
@@ -107,34 +107,34 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
    - 物理含义：降低导热系数或增大热阻可减少围护结构传热，同时降低冬季供暖和夏季制冷负荷
 
 3. **窗户太阳辐射与隔热性能优化（对象：WindowMaterial:SimpleGlazingSystem、WindowMaterial:Glazing）**
-   - 可修改字段（SimpleGlazingSystem）：`Solar_Heat_Gain_Coefficient`（SHGC，太阳热得系数）、`U_Factor`（W/m²·K，传热系数）、`Visible_Transmittance`（可见光透射率）
-   - 可修改字段（Glazing）：`Solar_Transmittance_at_Normal_Incidence`（太阳辐射透射率）、`Front/Back_Side_Solar_Reflectance_at_Normal_Incidence`（太阳辐射反射率）、`Visible_Transmittance_at_Normal_Incidence`（可见光透射率）、`Front/Back_Side_Visible_Reflectance_at_Normal_Incidence`（可见光反射率）、`Infrared_Transmittance_at_Normal_Incidence`（红外透射率）、`Conductivity`（导热系数）、`Dirt_Correction_Factor_for_Solar_and_Visible_Transmittance`（脏污修正系数）
+   - 可修改字段（SimpleGlazingSystem）：`Solar_Heat_Gain_Coefficient`（SHGC，太阳热得系数）、`UFactor`（W/m²·K，传热系数）、`Visible_Transmittance`（可见光透射率）
+   - 可修改字段（Glazing）：`Solar_Transmittance_at_Normal_Incidence`（太阳辐射透射率）、`Front_Side_Solar_Reflectance_at_Normal_Incidence`（正面太阳辐射反射率）、`Back_Side_Solar_Reflectance_at_Normal_Incidence`（背面太阳辐射反射率）、`Visible_Transmittance_at_Normal_Incidence`（可见光透射率）、`Front_Side_Visible_Reflectance_at_Normal_Incidence`（正面可见光反射率）、`Back_Side_Visible_Reflectance_at_Normal_Incidence`（背面可见光反射率）、`Infrared_Transmittance_at_Normal_Incidence`（红外透射率）、`Conductivity`（导热系数）、`Dirt_Correction_Factor_for_Solar_and_Visible_Transmittance`（脏污修正系数）
    - 参数范围：SHGC可降低30-50%；U值可降低20-40%；可见光透射率可适度降低20-40%
    - 物理含义：降低SHGC减少夏季太阳辐射得热，降低U值减少冬夏传热，两者协同可同时降低供暖和制冷能耗
 
 4. **空气渗透热损失优化（对象：ZoneInfiltration:DesignFlowRate）**
-   - 可修改字段：`Design_Flow_Rate`（m³/s，设计渗透流量）、`Flow_per_Zone_Floor_Area`（m³/s·m²，单位面积渗透率）、`Flow_per_Exterior_Surface_Area`（m³/s·m²，外表面渗透率）、`Air_Changes_per_Hour`（次/h，换气次数）
+   - 可修改字段：`Design_Flow_Rate`（m³/s，设计渗透流量）、`Flow_Rate_per_Floor_Area`（m³/s·m²，单位面积渗透率）、`Flow_Rate_per_Exterior_Surface_Area`（m³/s·m²，外表面渗透率）、`Air_Changes_per_Hour`（次/h，换气次数）
    - 参数范围：渗透率可降低40-70%；良好气密性典型值0.0001 m³/s·m²，普通建筑0.0003 m³/s·m²
    - 物理含义：减少无组织渗透可同时降低冬季热损失和夏季冷量损失，对供暖和制冷均有益
 
 5. **室内设备热负荷优化（对象：ElectricEquipment）**
-   - 可修改字段：`Design_Level`（W，设备总功率）、`Watts_per_Zone_Floor_Area`（W/m²，功率密度）、`Watts_per_Person`（W/人）、`Fraction_Latent`（潜热比例）、`Fraction_Radiant`（辐射热比例）、`Fraction_Lost`（散失热比例）
+   - 可修改字段：`Design_Level`（W，设备总功率）、`Watts_per_Floor_Area`（W/m²，功率密度）、`Watts_per_Person`（W/人）、`Fraction_Latent`（潜热比例）、`Fraction_Radiant`（辐射热比例）、`Fraction_Lost`（散失热比例）
    - 参数范围：设备功率密度可降低20-40%；通过设备更新和使用调度优化
    - 物理含义：降低设备功率密度可减少室内热负荷，直接降低制冷能耗，同时减少电耗
 
 6. **人员密度优化（对象：People）**
-   - 可修改字段：`Number_of_People`（人数）、`People_per_Zone_Floor_Area`（人/m²，人员密度）、`Zone_Floor_Area_per_Person`（m²/人，人均面积）、`Fraction_Radiant`（辐射热比例）
+   - 可修改字段：`Number_of_People`（人数）、`People_per_Floor_Area`（人/m²，人员密度）、`Floor_Area_per_Person`（m²/人，人均面积）、`Fraction_Radiant`（辐射热比例）
    - 参数范围：人员密度可根据实际使用情况合理调整，一般不超过设计值
    - 物理含义：人员是重要的室内热源，合理控制人员密度参数可优化热负荷计算基准
 
 7. **HVAC热回收效率优化（对象：ZoneHVAC:IdealLoadsAirSystem）**
    - 可修改字段：`Heat_Recovery_Type`（热回收类型，仅当为Sensible/Enthalpy时可调）、`Sensible_Heat_Recovery_Effectiveness`（显热回收效率，0→0.65-0.80）、`Latent_Heat_Recovery_Effectiveness`（潜热回收效率，0→0.60-0.75）
-   - 运行阈值字段（仅当用户明确提到"阈值/上下限/限制/最大/最小"时才修改）：`Minimum_Cooling_Supply_Air_Temperature`（最小制冷供风温度，可从16°C提升至17-18°C）、`Maximum_Heating_Supply_Air_Temperature`（最大供暖供风温度，可适度调整）、`Minimum_Cooling_Supply_Air_Humidity_Ratio`（最小制冷供风含湿比）、`Maximum_Heating_Supply_Air_Humidity_Ratio`（最大供暖供风含湿比）、`Maximum_Heating_Supply_Air_Temperature`（最大供暖供风温度）、`Minimum_Outdoor_Air_Flow_Rate`（最小新风量）、`Maximum_Outdoor_Air_Flow_Rate`（最大新风量）
+   - 运行阈值字段（仅当用户明确提到"阈值/上下限/限制/最大/最小"时才修改）：`Minimum_Cooling_Supply_Air_Temperature`（最小制冷供风温度，可从16°C提升至17-18°C）、`Maximum_Heating_Supply_Air_Temperature`（最大供暖供风温度，可适度调整）、`Minimum_Cooling_Supply_Air_Humidity_Ratio`（最小制冷供风含湿比）、`Maximum_Heating_Supply_Air_Humidity_Ratio`（最大供暖供风含湿比）、`Maximum_Heating_Supply_Air_Temperature`（最大供暖供风温度）
    - 参数范围：显热回收效率可从0提升至0.65-0.80，潜热回收效率可从0提升至0.60-0.75
    - 物理含义：热回收效率越高，新风预处理所需能耗越少，对供暖和制冷均有显著节能效果
 
 8. **HVAC供风温度设计参数优化（对象：Sizing:Zone）**
-   - 可修改字段：`Zone_Cooling_Design_Supply_Air_Temperature`（°C，制冷设计供风温度，14→15-17°C）、`Zone_Heating_Design_Supply_Air_Temperature`（°C，供暖设计供风温度，50→42-45°C）、`Zone_Cooling_Design_Supply_Air_Temperature_Difference`（°C，制冷供风温差）、`Zone_Heating_Design_Supply_Air_Temperature_Difference`（°C，供暖供风温差）、`Zone_Cooling_Design_Supply_Air_Humidity_Ratio`（kg/kg，制冷设计供风含湿比）、`Zone_Heating_Design_Supply_Air_Humidity_Ratio`（kg/kg，供暖设计供风含湿比）、`Zone_Cooling_Design_Supply_Air_Humidity_Ratio_Difference`（kg/kg，制冷含湿比差）、`Zone_Heating_Design_Supply_Air_Humidity_Ratio_Difference`（kg/kg，供暖含湿比差）、`Cooling_Design_Air_Flow_Rate`（m³/s，制冷设计风量）、`Heating_Design_Air_Flow_Rate`（m³/s，供暖设计风量）、`Cooling_Minimum_Air_Flow_per_Zone_Floor_Area`（m³/s·m²，制冷最小风量密度）、`Heating_Maximum_Air_Flow_per_Zone_Floor_Area`（m³/s·m²，供暖最大风量密度）、`Heating_Maximum_Air_Flow_Fraction`（供暖最大风量分数）、`Heating_Maximum_Air_Flow`（m³/s，供暖最大风量）
+   - 可修改字段：`Zone_Cooling_Design_Supply_Air_Temperature`（°C，制冷设计供风温度，14→15-17°C）、`Zone_Heating_Design_Supply_Air_Temperature`（°C，供暖设计供风温度，50→42-45°C）、`Zone_Cooling_Design_Supply_Air_Temperature_Difference`（°C，制冷供风温差）、`Zone_Heating_Design_Supply_Air_Temperature_Difference`（°C，供暖供风温差）、`Zone_Cooling_Design_Supply_Air_Humidity_Ratio`（kg/kg，制冷设计供风含湿比）、`Zone_Heating_Design_Supply_Air_Humidity_Ratio`（kg/kg，供暖设计供风含湿比）、`Zone_Cooling_Design_Supply_Air_Humidity_Ratio_Difference`（kg/kg，制冷含湿比差）、`Zone_Humidification_Design_Supply_Air_Humidity_Ratio_Difference`（kg/kg，供暖含湿比差）、`Cooling_Design_Air_Flow_Rate`（m³/s，制冷设计风量）、`Heating_Design_Air_Flow_Rate`（m³/s，供暖设计风量）、`Cooling_Minimum_Air_Flow_per_Zone_Floor_Area`（m³/s·m²，制冷最小风量密度）、`Heating_Maximum_Air_Flow_per_Zone_Floor_Area`（m³/s·m²，供暖最大风量密度）、`Heating_Maximum_Air_Flow_Fraction`（供暖最大风量分数）、`Heating_Maximum_Air_Flow`（m³/s，供暖最大风量）
    - 参数范围：制冷设计供风温度从13-14°C提升至15-17°C（升高1°C可提升COP 5-10%）；供暖设计供风温度从50°C降至42-45°C（降低5°C可提升COP 8-15%）
    - 物理含义：这是系统初始设计的供风温度，影响空调设备选型和能力，改变系统底层工作点，整体优化能耗
    - 注意：不要把"设计值"建议写成阈值字段，严禁混淆
@@ -158,12 +158,12 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
     - 警告：必须协同调整 per_person 和 per_area，不允许只降低一个而增加另一个
 
 12. **经济器与新风控制优化（对象：Controller:OutdoorAir）**
-    - 可修改字段：`Minimum_Outdoor_Air_Flow_Rate`（m³/s，最小新风量）、`Maximum_Outdoor_Air_Flow_Rate`（m³/s，最大新风量）、`Economizer_Maximum_Limit_Dry_Bulb_Temperature`（°C，经济器干球温度上限）、`Economizer_Maximum_Limit_Enthalpy`（J/kg，经济器焓值上限）、`Economizer_Minimum_Limit_Dry_Bulb_Temperature`（°C，经济器干球温度下限）
+    - 可修改字段：`Minimum_Outdoor_Air_Flow_Rate`（m³/s，最小新风量）、`Maximum_Outdoor_Air_Flow_Rate`（m³/s，最大新风量）、`Economizer_Maximum_Limit_DryBulb_Temperature`（°C，经济器干球温度上限）、`Economizer_Maximum_Limit_Enthalpy`（J/kg，经济器焓值上限）、`Economizer_Minimum_Limit_DryBulb_Temperature`（°C，经济器干球温度下限）
     - 参数范围：扩大经济器范围可使过渡季节能降低8-15%；最小新风量可在满足标准前提下适度降低
     - 物理含义：经济器控制决定何时引入室外空气进行自然冷却，合理设定可大幅减少机械制冷能耗
 
 13. **区域通风量优化（对象：ZoneVentilation:DesignFlowRate）**
-    - 可修改字段：`Design_Flow_Rate`（m³/s，设计通风量）、`Flow_Rate_per_Zone_Floor_Area`（m³/s·m²，单位面积通风量）、`Flow_Rate_per_Person`（m³/s·人，人均通风量）、`Air_Changes_per_Hour`（次/h，换气次数）
+    - 可修改字段：`Design_Flow_Rate`（m³/s，设计通风量）、`Flow_Rate_per_Floor_Area`（m³/s·m²，单位面积通风量）、`Flow_Rate_per_Person`（m³/s·人，人均通风量）、`Air_Changes_per_Hour`（次/h，换气次数）
     - 参数范围：通风量可在满足卫生标准前提下适度降低10-20%
     - 物理含义：控制区域机械通风量，直接影响新风负荷
 
@@ -173,8 +173,8 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
     - 物理含义：控制风压和热压驱动的自然通风，影响过渡季节能潜力
 
 15. **冷热源设备效率优化（对象：Boiler:HotWater，10-25% ROI）**
-    - 可修改字段：`Nominal_Thermal_Efficiency`（热效率，0.75→0.92）、`Design_Water_Outlet_Temperature`（°C，出水温度，60→50°C）、`Nominal_Capacity`（W，额定容量，按实际负荷调整）、`Maximum_Part_Load_Ratio`（最大部分负荷率）、`Optimum_Part_Load_Ratio`（最优部分负荷率）
-    - 参数范围：热效率从0.75提升至0.92，每提升5%可直接降低供暖能耗10-20%；出水温度降低时热泵COP提升明显
+    - 可修改字段：`Nominal_Thermal_Efficiency`（热效率，0.75→0.92）、`Nominal_Capacity`（W，额定容量，按实际负荷调整）、`Maximum_Part_Load_Ratio`（最大部分负荷率）、`Optimum_Part_Load_Ratio`（最优部分负荷率）
+    - 参数范围：热效率从0.75提升至0.92，每提升5%可直接降低供暖能耗10-20%
     - 物理含义：锅炉热效率直接决定燃料到热量的转化率，是供暖系统最关键的节能参数
 
 16. **冷水机组效率优化（对象：Chiller:Electric:EIR，10-25% ROI）**
@@ -183,18 +183,20 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
     - 物理含义：COP是冷水机组最核心的效率指标，冷冻水温度和冷凝水温度直接影响机组运行工况
 
 17. **冷水机组效率优化（对象：Chiller:Electric:ReformulatedEIR）**
-    - 可修改字段：`Reference_COP`（能效比，2→10）、`Reference_Leaving_Chilled_Water_Temperature`（°C，冷冻水出口温度，3→15°C）、`Reference_Chilled_Water_Flow_Rate`（m³/s）、`Reference_Condenser_Fluid_Flow_Rate`（m³/s）
+    - 可修改字段：`Reference_COP`（能效比，2→10）、`Reference_Leaving_Chilled_Water_Temperature`（°C，冷冻水出口温度，3→15°C）、`Reference_Chilled_Water_Flow_Rate`（m³/s）、`Reference_Condenser_Water_Flow_Rate`（m³/s）
     - 参数范围：COP从3.5升至4.5可节省20-25%冷机电耗；温度从6升至7°C可提升COP 5-8%
     - 物理含义：温度提升受冷却需求制约，需与ChilledWaterSetpoint协同
 
 18. **冷却塔优化（对象：CoolingTower:SingleSpeed、CoolingTower:VariableSpeed，10-25% ROI）**
-    - 可修改字段：`Design_Water_Flow_Rate`（m³/s，设计水流量）、`Design_Air_Flow_Rate`（m³/s，设计风量）、`Design_Fan_Power`（W，设计风机功率）、`Design_Approach_Temperature`（°C，设计接近温度）、`Design_Range_Temperature`（°C，设计范围温度）、`Nominal_Capacity`（W，额定容量）
-    - 可修改字段（VariableSpeed额外）：`Minimum_Fan_Speed_Ratio`（最小风机转速比）、`Maximum_Fan_Speed_Ratio`（最大风机转速比）
+    - 可修改字段：`Design_Water_Flow_Rate`（m³/s，设计水流量）、`Design_Air_Flow_Rate`（m³/s，设计风量）、`Design_Fan_Power`（W，设计风机功率）、`Design_Approach_Temperature`（°C，设计接近温度）、`Design_Range_Temperature`（°C，设计范围温度）
+    - 可修改字段（CoolingTower:SingleSpeed额外）：`Nominal_Capacity`（W，额定容量，仅在对应性能输入方式下生效）
+    - 可修改字段（CoolingTower:VariableSpeed额外）：`Minimum_Air_Flow_Rate_Ratio`（最小空气流量比）
     - 参数范围：降低风机功率+优化温差匹配可使冷却系统电耗降低5-12%
     - 物理含义：冷却塔效率影响冷凝水温度，进而影响冷水机组COP，是冷源系统的重要组成部分
 
 19. **水泵效率优化（对象：Pump:ConstantSpeed、Pump:VariableSpeed，10-20% ROI）**
-    - 可修改字段：`Rated_Flow_Rate`（m³/s，额定流量，流量降10%可降功率27%）、`Rated_Pump_Head`（Pa，额定扬程）、`Motor_Efficiency`（电机效率，0.85→0.92）、`Fraction_of_Motor_Inefficiencies_to_Fluid_Stream`（电机损失到流体的比例）
+    - 可修改字段（Pump:ConstantSpeed）：`Design_Flow_Rate`（m³/s，设计流量）、`Design_Pump_Head`（Pa，设计扬程）、`Motor_Efficiency`（电机效率，0.85→0.92）、`Fraction_of_Motor_Inefficiencies_to_Fluid_Stream`（电机损失到流体的比例）
+    - 可修改字段（Pump:VariableSpeed）：`Design_Maximum_Flow_Rate`（m³/s，设计最大流量）、`Design_Minimum_Flow_Rate`（m³/s，设计最小流量）、`Design_Pump_Head`（Pa，设计扬程）、`Motor_Efficiency`（电机效率，0.85→0.92）、`Fraction_of_Motor_Inefficiencies_to_Fluid_Stream`（电机损失到流体的比例）
     - 参数范围：电机效率从0.85提升至0.92可直接降低泵类能耗7-8%；流量降低10%电耗降低约27%（立方定律）
     - 物理含义：水泵是冷热水系统的动力来源，效率和流量直接决定输送能耗
 
@@ -209,12 +211,13 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
     - 物理含义：定风量末端的风量直接决定送风能耗和区域热负荷平衡
 
 22. **风机盘管四管制优化（对象：ZoneHVAC:FourPipeFanCoil，8-20% ROI）**
-    - 可修改字段：`Rated_Air_Volume_Flow_Rate`（m³/s，额定风量）、`Rated_Total_Cooling_Capacity`（W，额定制冷容量）、`Rated_Total_Heating_Capacity`（W，额定供暖容量）、`Maximum_Supply_Air_Temperature_in_Heating_Mode`（°C，供暖模式最大供风温度）、`Minimum_Supply_Air_Temperature_in_Cooling_Mode`（°C，制冷模式最小供风温度）、`Maximum_Cold_Water_Flow_Rate`（m³/s，最大冷水流量）、`Maximum_Hot_Water_Flow_Rate`（m³/s，最大热水流量）
+    - 可修改字段：`Maximum_Supply_Air_Flow_Rate`（m³/s，额定风量）、`Maximum_Supply_Air_Temperature_in_Heating_Mode`（°C，供暖模式最大供风温度）、`Minimum_Supply_Air_Temperature_in_Cooling_Mode`（°C，制冷模式最小供风温度）、`Maximum_Cold_Water_Flow_Rate`（m³/s，最大冷水流量）、`Maximum_Hot_Water_Flow_Rate`（m³/s，最大热水流量）
+    - 制冷量和供热量应在引用的冷却盘管、加热盘管对象中按其实际候选字段调整。
     - 参数范围：匹配实际负荷调整容量+降低风量，可使盘管能耗降低10-15%
     - 物理含义：风机盘管是末端换热设备，容量和风量的合理匹配直接影响区域舒适性和能耗
 
 23. **可变风量风机优化（对象：Fan:VariableVolume，10-20% ROI）**
-    - 可修改字段：`Maximum_Flow_Rate`（m³/s，最大风量，流量降10%电耗降27%）、`Pressure_Rise`（Pa，静压升）、`Fan_Total_Efficiency`（风机总效率，≤1.0）、`Motor_Efficiency`（电机效率，≤1.0，0.85→0.92）、`Motor_In_Airstream_Fraction`（电机在气流中的比例）、`Fan_Power_Minimum_Flow_Fraction`（最小流量时的功率分数）、`Fan_Power_Minimum_Flow_Rate`（m³/s，最小流量）
+    - 可修改字段：`Maximum_Flow_Rate`（m³/s，最大风量，流量降10%电耗降27%）、`Pressure_Rise`（Pa，静压升）、`Fan_Total_Efficiency`（风机总效率，≤1.0）、`Motor_Efficiency`（电机效率，≤1.0，0.85→0.92）、`Motor_In_Airstream_Fraction`（电机在气流中的比例）、`Fan_Power_Minimum_Flow_Fraction`（最小流量时的功率分数）、`Fan_Power_Minimum_Air_Flow_Rate`（m³/s，最小流量）
     - 参数范围：风机总效率可提升至0.85-0.90；电机效率可提升至0.90-0.92；最大风量可适度降低
     - 物理含义：风机是空调系统的主要电耗设备，效率和流量直接决定风机能耗；流量与功率成立方关系
 
@@ -229,13 +232,13 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
     - 物理含义：开关型风机常用于分体式空调系统，效率优化逻辑与定风量风机相同
 
 26. **系统风机优化（对象：Fan:SystemModel）**
-    - 可修改字段：`Motor_Efficiency`（电机效率，0.7→0.92，风机电耗的直接决定因素）、`Maximum_Flow_Rate`（m³/s，最大风量）、`Design_Pressure_Rise`（Pa，设计静压升）、`Fan_Total_Efficiency`（风机总效率，≤1.0）、`Electric_Power_Minimum_Flow_Rate_Fraction`（最小流量时的电功率分数）
+    - 可修改字段：`Motor_Efficiency`（电机效率，0.7→0.92，风机电耗的直接决定因素）、`Design_Maximum_Air_Flow_Rate`（m³/s，最大风量）、`Design_Pressure_Rise`（Pa，设计静压升）、`Fan_Total_Efficiency`（风机总效率，≤1.0）、`Electric_Power_Minimum_Flow_Rate_Fraction`（最小流量时的电功率分数）
     - 参数范围：电机效率从0.85升至0.92可直接降低风机电耗7-8%
     - 物理含义：系统风机是空调系统的核心动力设备，电机效率是最直接的节能参数
 
 27. **冷热水盘管优化（对象：Coil:Cooling:Water、Coil:Heating:Water，8-15% ROI）**
-    - 可修改字段（Coil:Cooling:Water）：`Design_Water_Inlet_Temperature`（°C，设计进水温度）、`Design_Water_Outlet_Temperature`（°C，设计出水温度）、`Design_Water_Flow_Rate`（m³/s，设计水流量）、`Design_Air_Flow_Rate`（m³/s，设计风量）、`Design_Inlet_Air_Temperature`（°C，设计进风温度）、`Design_Outlet_Air_Temperature`（°C，设计出风温度）、`Design_Water_Temperature_Difference`（°C，设计水温差，4→6°C增大直接减流量）
-    - 可修改字段（Coil:Heating:Water）：`U_Factor_Times_Area_Value`（W/K，UA值）、`Maximum_Water_Flow_Rate`（m³/s，最大水流量）、`Design_Water_Temperature_Difference`（°C，设计水温差）
+    - 可修改字段（Coil:Cooling:Water）：`Design_Inlet_Water_Temperature`（°C，设计进水温度）、`Design_Water_Flow_Rate`（m³/s，设计水流量）、`Design_Air_Flow_Rate`（m³/s，设计风量）、`Design_Inlet_Air_Temperature`（°C，设计进风温度）、`Design_Outlet_Air_Temperature`（°C，设计出风温度）、`Design_Water_Temperature_Difference`（°C，设计水温差，4→6°C增大直接减流量）
+    - 可修改字段（Coil:Heating:Water）：`UFactor_Times_Area_Value`（W/K，UA值）、`Maximum_Water_Flow_Rate`（m³/s，最大水流量）、`Design_Water_Temperature_Difference`（°C，设计水温差）
     - 参数范围：增大温差+流量优化可使制冷能耗降低8-15%，供暖能耗降低8-12%
     - 物理含义：增大设计水温差可减少水流量，降低水泵能耗，同时改善换热效率
 
@@ -245,17 +248,18 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
     - 物理含义：水盘管控制器决定实际运行时的水流量范围，影响盘管换热效率和能耗
 
 29. **全热交换器优化（对象：HeatExchanger:AirToAir:SensibleAndLatent，高价值，8-50% ROI）**
-    - 可修改字段：`Sensible_Effectiveness_at_100_Heating_Air_Flow`（显热效率@100%供暖风量，0→0.70-0.80）、`Latent_Effectiveness_at_100_Heating_Air_Flow`（潜热效率@100%供暖风量，0→0.60-0.75）、`Sensible_Effectiveness_at_75_Heating_Air_Flow`（显热效率@75%供暖风量）、`Latent_Effectiveness_at_75_Heating_Air_Flow`（潜热效率@75%供暖风量）、`Sensible_Effectiveness_at_100_Cooling_Air_Flow`（显热效率@100%制冷风量）、`Latent_Effectiveness_at_100_Cooling_Air_Flow`（潜热效率@100%制冷风量）、`Sensible_Effectiveness_at_75_Cooling_Air_Flow`（显热效率@75%制冷风量）、`Latent_Effectiveness_at_75_Cooling_Air_Flow`（潜热效率@75%制冷风量）、`Supply_Air_Outlet_Temperature_Control`（出口温度控制）
+    - 可修改字段：`Sensible_Effectiveness_at_100_Heating_Air_Flow`（显热效率@100%供暖风量，0→0.70-0.80）、`Latent_Effectiveness_at_100_Heating_Air_Flow`（潜热效率@100%供暖风量，0→0.60-0.75）、`Sensible_Effectiveness_at_100_Cooling_Air_Flow`（显热效率@100%制冷风量）、`Latent_Effectiveness_at_100_Cooling_Air_Flow`（潜热效率@100%制冷风量）、`Supply_Air_Outlet_Temperature_Control`（出口温度控制）
     - 参数范围：显热效率可激进提升至0.70-0.80，潜热效率可提升至0.60-0.75；新风能耗可降30-50%
     - 物理含义：全热交换器通过回收排风中的热量（冬季）或冷量（夏季）预处理新风，是新风系统最高效的节能措施之一
 
 30. **能量回收通风机优化（对象：ZoneHVAC:EnergyRecoveryVentilator）**
-    - 可修改字段：`Sensible_Effectiveness`（显热交换效率，0.6→0.85）、`Latent_Effectiveness`（潜热交换效率，0→0.8）、`Supply_Air_Flow_Rate`（m³/s，送风量）、`Exhaust_Air_Flow_Rate`（m³/s，排风量）
+    - 可修改字段：`Supply_Air_Flow_Rate`（m³/s，送风量）、`Exhaust_Air_Flow_Rate`（m³/s，排风量）
+    - 热交换效率应在 `Heat_Exchanger_Name` 引用的 HeatExchanger:AirToAir:SensibleAndLatent 对象中调整，使用该对象的实际效率字段。
     - 参数范围：显热从0.7升至0.80可节省通风侧10-15%负荷；潜热提升可大幅降低冬季加湿和夏季除湿需求
     - 物理含义：能量回收通风机通过热交换回收排风能量，适用于新风系统和过渡季通风
 
 31. **燃气加热盘管优化（对象：Coil:Heating:Fuel）**
-    - 可修改字段：`Burner_Efficiency`（燃烧效率，0.7→0.95）、`Nominal_Capacity`（W，额定容量，按实际负荷调整）、`Parasitic_Electric_Load`（W，寄生电负荷）、`Part_Load_Fraction_Correlation_Curve_Name`（部分负荷特性曲线）
+    - 可修改字段：`Burner_Efficiency`（燃烧效率，0.7→0.95）、`Nominal_Capacity`（W，额定容量，按实际负荷调整）、`On_Cycle_Parasitic_Electric_Load`（W，寄生电负荷）、`Part_Load_Fraction_Correlation_Curve_Name`（部分负荷特性曲线）
     - 参数范围：燃烧效率从0.78升至0.85可节省9%燃气供暖能耗
     - 物理含义：燃烧效率是燃气盘管最核心的性能参数，直接决定燃料到热量的转化率
 
@@ -265,22 +269,23 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
     - 物理含义：电加热盘管效率接近1.0，主要节能方向是避免容量过大导致的待机损耗
 
 33. **双速直膨冷却盘管优化（对象：Coil:Cooling:DX:TwoSpeed）**
-    - 可修改字段：`High_Speed_Gross_Rated_COP`（高速额定COP，2→4）、`Low_Speed_Gross_Rated_COP`（低速额定COP，2.5→6，通常高于高速）、`High_Speed_Gross_Rated_Total_Cooling_Capacity`（W，高速额定制冷量）、`Low_Speed_Gross_Rated_Total_Cooling_Capacity`（W，低速额定制冷量）、`High_Speed_Rated_Air_Volume_Flow_Rate`（m³/s，高速额定风量）、`Low_Speed_Rated_Air_Volume_Flow_Rate`（m³/s，低速额定风量）、`Low_Speed_Sensible_Heat_Ratio`（低速显热比，影响除湿能力）
+    - 可修改字段：`High_Speed_Gross_Rated_Cooling_COP`（高速额定COP，2→4）、`Low_Speed_Gross_Rated_Cooling_COP`（低速额定COP，2.5→6，通常高于高速）、`High_Speed_Gross_Rated_Total_Cooling_Capacity`（W，高速额定制冷量）、`Low_Speed_Gross_Rated_Total_Cooling_Capacity`（W，低速额定制冷量）、`High_Speed_Rated_Air_Flow_Rate`（m³/s，高速额定风量）、`Low_Speed_Rated_Air_Flow_Rate`（m³/s，低速额定风量）、`Low_Speed_Gross_Rated_Sensible_Heat_Ratio`（低速显热比，影响除湿能力）
     - 参数范围：COP从3.0升至3.8可节省18-22%制冷能耗；低速COP优化对部分负荷效率至关重要
     - 物理含义：双速直膨盘管在低速运行时效率更高，低速COP的优化对部分负荷工况节能意义重大；适用于气候潮湿地区的制冷系统
 
-34. **水源热泵盘管优化（对象：Coil:Cooling/Heating:WaterToAirHeatPump:EquationFit）**
-    - 可修改字段：`Cooling_Gross_Rated_Cooling_COP`（制冷COP，3→8）、`Heating_Gross_Rated_Heating_COP`（供暖COP，2.5→8，通常是制冷的1.5-2倍）、`Rated_Cooling_Capacity`（W，额定制冷量）、`Rated_Heating_Capacity`（W，额定供热量）、`Rated_Cooling_Air_Flow_Rate`（m³/s，额定制冷风量）、`Rated_Heating_Air_Flow_Rate`（m³/s，额定供暖风量）
+34. **水源热泵盘管优化（对象：Coil:Cooling:WaterToAirHeatPump:EquationFit、Coil:Heating:WaterToAirHeatPump:EquationFit）**
+    - 可修改字段（Coil:Cooling:WaterToAirHeatPump:EquationFit）：`Gross_Rated_Cooling_COP`（制冷COP，3→8）、`Gross_Rated_Total_Cooling_Capacity`（W，额定总制冷量）、`Rated_Air_Flow_Rate`（m³/s，额定风量）
+    - 可修改字段（Coil:Heating:WaterToAirHeatPump:EquationFit）：`Gross_Rated_Heating_COP`（供暖COP，2.5→8）、`Gross_Rated_Heating_Capacity`（W，额定供热量）、`Rated_Air_Flow_Rate`（m³/s，额定风量）
     - 参数范围：供暖COP从3升至4可节省25%热泵供暖电耗
     - 物理含义：水源热泵利用水侧热源进行制冷/供暖，COP是最核心的效率指标
 
 35. **系统尺寸优化（对象：Sizing:System）**
-    - 可修改字段：`Central_Cooling_Design_Supply_Air_Temperature`（°C，中央制冷设计供风温度）、`Central_Heating_Design_Supply_Air_Temperature`（°C，中央供暖设计供风温度）、`Cooling_Design_Air_Flow_Rate`（m³/s，制冷设计风量）、`Heating_Design_Air_Flow_Rate`（m³/s，供暖设计风量）、`Preheat_Design_Temperature`（°C，预热设计温度）、`Precool_Design_Temperature`（°C，预冷设计温度）、`Central_Cooling_Design_Supply_Air_Humidity_Ratio`（kg/kg，制冷设计含湿比）、`Central_Heating_Design_Supply_Air_Humidity_Ratio`（kg/kg，供暖设计含湿比）
+    - 可修改字段：`Central_Cooling_Design_Supply_Air_Temperature`（°C，中央制冷设计供风温度）、`Central_Heating_Design_Supply_Air_Temperature`（°C，中央供暖设计供风温度）、`Cooling_Supply_Air_Flow_Rate`（m³/s，制冷设计风量）、`Heating_Supply_Air_Flow_Rate`（m³/s，供暖设计风量）、`Preheat_Design_Temperature`（°C，预热设计温度）、`Precool_Design_Temperature`（°C，预冷设计温度）、`Central_Cooling_Design_Supply_Air_Humidity_Ratio`（kg/kg，制冷设计含湿比）、`Central_Heating_Design_Supply_Air_Humidity_Ratio`（kg/kg，供暖设计含湿比）
     - 参数范围：系统级设计温度调整与 Sizing:Zone 协同，整体优化系统工况
     - 物理含义：系统级设计参数决定整个空调系统的设计工况，影响设备选型和运行效率
 
 36. **设定点管理器优化（对象：SetpointManager:MixedAir、SetpointManager:Scheduled、SetpointManager:SingleZone:Reheat、SetpointManager:OutdoorAirReset）**
-    - 可修改字段（MixedAir）：`Setpoint_at_Outdoor_High_Temperature`（°C，室外高温时设定点）、`Outdoor_High_Temperature`（°C，室外高温基准）、`Setpoint_at_Outdoor_Low_Temperature`（°C，室外低温时设定点）、`Outdoor_Low_Temperature`（°C，室外低温基准）
+    - 可修改字段（SetpointManager:MixedAir）：`Minimum_Temperature_at_Cooling_Coil_Outlet_Node`（°C，冷却盘管出口节点最低温度）
     - 可修改字段（Scheduled）：设定点温度值（通过关联的 Schedule 修改）
     - 可修改字段（SingleZone:Reheat）：`Minimum_Supply_Air_Temperature`（°C，最小供风温度）、`Maximum_Supply_Air_Temperature`（°C，最大供风温度）
     - 可修改字段（OutdoorAirReset）：`Setpoint_at_Outdoor_High_Temperature`、`Setpoint_at_Outdoor_Low_Temperature`、`Outdoor_High_Temperature`、`Outdoor_Low_Temperature`
@@ -298,17 +303,17 @@ EnergyPlus字段中的特殊关键字代表系统内部的自动计算或特定�
     - 物理含义：用水设备的流量和温度需求直接决定热水系统的负荷
 
 39. **制冷陈列柜优化（对象：Refrigeration:Case）**
-    - 可修改字段：`Rated_Total_Cooling_Capacity_per_Unit_Length`（W/m，单位长度额定制冷量）、`Rated_Latent_Heat_Ratio`（额定潜热比）、`Rated_Runtime_Fraction`（额定运行时间分数）、`Case_Operating_Temperature`（°C，陈列柜运行温度）、`Design_Evaporator_Temperature_or_Brine_Inlet_Temperature`（°C，蒸发器设计温度）、`Case_Fan_Power_per_Unit_Length`（W/m，单位长度风机功率）、`Lighting_Power_per_Unit_Length`（W/m，单位长度照明功率）、`Anti_Sweat_Heater_Power_per_Unit_Length`（W/m，防露加热功率）
+    - 可修改字段：`Rated_Total_Cooling_Capacity_per_Unit_Length`（W/m，单位长度额定制冷量）、`Rated_Latent_Heat_Ratio`（额定潜热比）、`Rated_Runtime_Fraction`（额定运行时间分数）、`Case_Operating_Temperature`（°C，陈列柜运行温度）、`Design_Evaporator_Temperature_or_Brine_Inlet_Temperature`（°C，蒸发器设计温度）、`Operating_Case_Fan_Power_per_Unit_Length`（W/m，单位长度运行风机功率）、`Installed_Case_Lighting_Power_per_Unit_Length`（W/m，单位长度安装照明功率）、`Case_AntiSweat_Heater_Power_per_Unit_Length`（W/m，防露加热功率）
     - 参数范围：提高运行温度、降低风机和照明功率可减少制冷负荷
     - 物理含义：商业制冷陈列柜是零售建筑的主要能耗设备，运行温度和附属设备功率直接影响制冷能耗
 
 40. **制冷压缩机组优化（对象：Refrigeration:CompressorRack）**
-    - 可修改字段：`Design_Compressor_Rack_COP`（设计COP）、`Compressor_Rack_Condenser_Fan_Power_Function_of_Heat_Rejection_Curve_Name`（冷凝风机功率曲线）、`Walk_In_Cooler_or_Freezer_Capacity`（W，步入式冷库容量）
+    - 可修改字段：`Design_Compressor_Rack_COP`（设计COP）、`Condenser_Fan_Power_Function_of_Temperature_Curve_Name`（冷凝风机功率随温度变化曲线）；步入式冷库容量应在引用的 Refrigeration:WalkIn 对象中按实际候选字段调整。
     - 参数范围：提升COP可直接降低压缩机能耗
     - 物理含义：压缩机组是制冷系统的核心设备，COP决定制冷能效
 
 41. **IT设备冷却优化（对象：ElectricEquipment:ITE:AirCooled）**
-    - 可修改字段：`Design_Power_Input`（W，设计功率输入）、`CPU_Loading_Schedule_Name`（CPU负载计划）、`Design_Fan_Power_Input_Fraction`（设计风机功率分数）、`Design_Fan_Air_Flow_Rate_per_Power_Input`（m³/s·W，单位功率风量）、`Environmental_Class`（环境等级）、`Air_Inlet_Connection_Type`（进风连接类型）
+    - 可修改字段：`Watts_per_Unit`（W，单台设备功率）、`Watts_per_Floor_Area`（W/m²，单位面积功率，按当前设计功率计算方式选择生效字段）、`CPU_Loading_Schedule_Name`（CPU负载计划）、`Design_Fan_Power_Input_Fraction`（设计风机功率分数）、`Design_Fan_Air_Flow_Rate_per_Power_Input`（m³/s·W，单位功率风量）、`Environmental_Class`（环境等级）、`Air_Inlet_Connection_Type`（进风连接类型）
     - 参数范围：合理设置IT设备功率和风量参数，优化数据中心能耗
     - 物理含义：IT设备是数据中心的主要热源，功率和风量参数决定冷却负荷
 

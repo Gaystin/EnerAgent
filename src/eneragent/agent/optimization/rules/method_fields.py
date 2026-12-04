@@ -71,24 +71,24 @@ class MethodFieldRules:
     def _get_method_field_map(self):
         """返回按对象类型定义的 Calculation Method → 有效字段映射。"""
         return {
-            "Lights": ("Design_Level_Calculation_Method", {
+            "LIGHTS": ("Design_Level_Calculation_Method", {
                 "WATTS/AREA": "Watts_per_Floor_Area",
                 "WATTS/PERSON": "Watts_per_Person",
                 "LIGHTINGLEVEL": "Lighting_Level",
             }),
-            "ElectricEquipment": ("Design_Level_Calculation_Method", {
+            "ELECTRICEQUIPMENT": ("Design_Level_Calculation_Method", {
                 "WATTS/AREA": "Watts_per_Floor_Area",
                 "WATTS/PERSON": "Watts_per_Person",
                 "EQUIPMENTLEVEL": "Design_Level",
             }),
-            "ZoneInfiltration:DesignFlowRate": ("Design_Flow_Rate_Calculation_Method", {
+            "ZONEINFILTRATION:DESIGNFLOWRATE": ("Design_Flow_Rate_Calculation_Method", {
                 "FLOW/EXTERIORAREA": "Flow_Rate_per_Exterior_Surface_Area",
                 "FLOW/EXTERIORWALLAREA": "Flow_Rate_per_Exterior_Surface_Area",
                 "FLOW/AREA": "Flow_Rate_per_Floor_Area",
                 "FLOW/ZONE": "Design_Flow_Rate",
                 "AIRCHANGES/HOUR": "Air_Changes_per_Hour",
             }),
-            "DesignSpecification:OutdoorAir": ("Outdoor_Air_Method", {
+            "DESIGNSPECIFICATION:OUTDOORAIR": ("Outdoor_Air_Method", {
                 "FLOW/PERSON": "Outdoor_Air_Flow_per_Person",
                 "FLOW/AREA": "Outdoor_Air_Flow_per_Zone_Floor_Area",
                 "FLOW/ZONE": "Outdoor_Air_Flow_per_Zone",
@@ -101,9 +101,10 @@ class MethodFieldRules:
         }
 
     def _has_method_mapping(self, object_type):
-        return object_type in self._get_method_field_map()
+        return object_type.upper() in self._get_method_field_map()
 
     def _get_method_field_name(self, object_type):
+        object_type = object_type.upper()
         method_map = self._get_method_field_map()
         if object_type not in method_map:
             return None
@@ -111,6 +112,7 @@ class MethodFieldRules:
 
     def _get_method_target_field(self, object_type, sample_obj):
         """根据对象的 Calculation Method 解析当前生效字段名，无法解析时返回 None。"""
+        object_type = object_type.upper()
         method_field_map = self._get_method_field_map()
 
         if object_type not in method_field_map:
@@ -126,6 +128,7 @@ class MethodFieldRules:
 
     def _get_valid_fields_for_method(self, object_type, sample_obj):
         """获取某个对象当前Calculation Method对应的所有有效字段集合。"""
+        object_type = object_type.upper()
         method_field_map = self._get_method_field_map()
 
         if object_type not in method_field_map:

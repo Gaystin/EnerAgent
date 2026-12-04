@@ -67,13 +67,13 @@
   },
   "WindowMaterial:SimpleGlazingSystem": {
     "U值": [
-      "U-Factor"
+      "UFactor"
     ],
     "传热系数": [
-      "U-Factor"
+      "UFactor"
     ],
     "ufactor": [
-      "U-Factor"
+      "UFactor"
     ],
     "可见光": [
       "Visible_Transmittance"
@@ -280,21 +280,21 @@
       "Zone_Cooling_Design_Supply_Air_Humidity_Ratio",
       "Zone_Heating_Design_Supply_Air_Humidity_Ratio",
       "Zone_Cooling_Design_Supply_Air_Humidity_Ratio_Difference",
-      "Zone_Heating_Design_Supply_Air_Humidity_Ratio_Difference"
+      "Zone_Humidification_Design_Supply_Air_Humidity_Ratio_Difference"
     ],
     "含湿比": [
       "Zone_Cooling_Design_Supply_Air_Humidity_Ratio",
       "Zone_Heating_Design_Supply_Air_Humidity_Ratio",
       "Zone_Cooling_Design_Supply_Air_Humidity_Ratio_Difference",
-      "Zone_Heating_Design_Supply_Air_Humidity_Ratio_Difference"
+      "Zone_Humidification_Design_Supply_Air_Humidity_Ratio_Difference"
     ],
     "湿度差": [
       "Zone_Cooling_Design_Supply_Air_Humidity_Ratio_Difference",
-      "Zone_Heating_Design_Supply_Air_Humidity_Ratio_Difference"
+      "Zone_Humidification_Design_Supply_Air_Humidity_Ratio_Difference"
     ],
     "加湿": [
       "Zone_Heating_Design_Supply_Air_Humidity_Ratio",
-      "Zone_Heating_Design_Supply_Air_Humidity_Ratio_Difference"
+      "Zone_Humidification_Design_Supply_Air_Humidity_Ratio_Difference"
     ],
     "除湿": [
       "Zone_Cooling_Design_Supply_Air_Humidity_Ratio",
@@ -358,15 +358,6 @@
     "组件": [
       "Component_1_Name",
       "Component_1_Object_Type"
-    ],
-    "流量": [
-      "Flow_Rate"
-    ],
-    "inlet": [
-      "Inlet_Node_Name"
-    ],
-    "outlet": [
-      "Outlet_Node_Name"
     ]
   },
   "FenestrationSurface:Detailed": {
@@ -546,7 +537,7 @@
       "Design_Water_Temperature_Difference"
     ],
     "换热": [
-      "U-Factor_Times_Area_Value"
+      "UFactor_Times_Area_Value"
     ],
     "进气": [
       "Air_Inlet_Node_Name"
@@ -568,7 +559,7 @@
     "盘管": [
       "Maximum_Water_Flow_Rate",
       "Rated_Capacity",
-      "U-Factor_Times_Area_Value"
+      "UFactor_Times_Area_Value"
     ]
   },
   "Coil:Cooling:Water": {
@@ -608,39 +599,33 @@
   },
   "Coil:Cooling:DX:SingleSpeed": {
     "流量": [
-      "Design_Air_Flow_Rate",
       "Rated_Air_Flow_Rate"
     ],
     "制冷量": [
-      "Rated_Total_Cooling_Capacity",
       "Gross_Rated_Total_Cooling_Capacity"
     ],
     "显冷": [
       "Gross_Rated_Sensible_Heat_Ratio"
     ],
     "效率": [
-      "Gross_Rated_COP",
       "Gross_Rated_Cooling_COP"
     ],
-    "压缩机": [
-      "Compressor_Motor_Protection_Temperature"
-    ],
     "冷凝器": [
-      "Condenser_Inlet_Node_Name"
+      "Condenser_Air_Inlet_Node_Name"
     ],
     "制冷": [
       "Gross_Rated_Total_Cooling_Capacity"
     ],
     "冷却": [
-      "Design_Air_Flow_Rate",
-      "Rated_Total_Cooling_Capacity",
-      "Gross_Rated_COP"
+      "Rated_Air_Flow_Rate",
+      "Gross_Rated_Total_Cooling_Capacity",
+      "Gross_Rated_Cooling_COP"
     ],
     "干球": [
       "Air_Inlet_Node_Name"
     ],
     "能效": [
-      "Gross_Rated_COP",
+      "Gross_Rated_Cooling_COP",
       "Gross_Rated_Sensible_Heat_Ratio"
     ]
   },
@@ -648,20 +633,16 @@
     "名称": [
       "Name"
     ],
-    "控制器": [
-      "Design_Specification_Outdoor_Air_Object_Name"
-    ],
     "空调": [
-      "Name",
-      "Design_Specification_Outdoor_Air_Object_Name"
+      "Name"
     ],
     "系统": [
       "Name",
-      "Availability_Manager_Scheme_Connected_Node_Name"
+      "Availability_Manager_List_Name"
     ],
     "供气": [
-      "Supply_Side_Exit_Node_Name",
-      "Supply_Inlet_Node_Name"
+      "Supply_Side_Outlet_Node_Names",
+      "Supply_Side_Inlet_Node_Name"
     ],
     "回风": [
       "Demand_Side_Inlet_Node_Names"
@@ -848,20 +829,15 @@
   },
   "SetpointManager:MixedAir": {
     "温度": [
-      "Design_Excursion_Delta_Temperature",
-      "Reference_Setpoint_Temperature_Node_Name"
-    ],
-    "混合": [
-      "Design_Excursion_Delta_Temperature"
+      "Reference_Setpoint_Node_Name"
     ],
     "设置值": [
-      "Reference_Setpoint_Temperature_Node_Name"
+      "Reference_Setpoint_Node_Name"
     ],
     "节点": [
-      "Reference_Setpoint_Temperature_Node_Name",
+      "Reference_Setpoint_Node_Name",
       "Fan_Inlet_Node_Name",
-      "Fan_Outlet_Node_Name",
-      "Outdoor_Air_Stream_Node_Name"
+      "Fan_Outlet_Node_Name"
     ],
     "控制": [
       "Control_Variable"
@@ -882,8 +858,8 @@
       "Maximum_Outdoor_Air_Flow_Rate"
     ],
     "温度": [
-      "Economizer_Maximum_Limit_Dry-Bulb_Temperature",
-      "Economizer_Minimum_Limit_Dry-Bulb_Temperature"
+      "Economizer_Maximum_Limit_DryBulb_Temperature",
+      "Economizer_Minimum_Limit_DryBulb_Temperature"
     ],
     "湿度": [
       "Economizer_Maximum_Limit_Enthalpy",
@@ -897,7 +873,7 @@
     ],
     "经济器": [
       "Economizer_Control_Type",
-      "Economizer_Lockout"
+      "Lockout_Type"
     ]
   },
   "AirTerminal:SingleDuct:ConstantVolume:NoReheat": {
@@ -923,9 +899,6 @@
     ],
     "流量": [
       "Design_Water_Flow_Rate"
-    ],
-    "温度": [
-      "Design_Water_Outlet_Temperature"
     ],
     "锅炉": [
       "Nominal_Thermal_Efficiency",
@@ -960,15 +933,15 @@
       "Design_Air_Flow_Rate"
     ],
     "风机": [
-      "Fan_Power_at_Design_Air_Flow_Rate"
+      "Design_Fan_Power"
     ],
     "容量": [
-      "Tower_U-Factor_Times_Area_and_Design_Water_Flow_Rate"
+      "Design_UFactor_Times_Area_Value"
     ],
     "冷却塔": [
       "Design_Water_Flow_Rate",
       "Design_Air_Flow_Rate",
-      "Fan_Power_at_Design_Air_Flow_Rate"
+      "Design_Fan_Power"
     ]
   },
   "CoolingTower:VariableSpeed": {
@@ -1021,21 +994,18 @@
     ],
     "容量": [
       "Rated_Capacity"
-    ],
-    "风量": [
-      "Rated_Air_Volume_Flow_Rate"
     ]
   },
   "ZoneVentilation:DesignFlowRate": {
     "通风": [
       "Design_Flow_Rate",
-      "Flow_Rate_per_Zone_Floor_Area",
+      "Flow_Rate_per_Floor_Area",
       "Flow_Rate_per_Person",
       "Air_Changes_per_Hour"
     ],
     "流量": [
       "Design_Flow_Rate",
-      "Flow_Rate_per_Zone_Floor_Area",
+      "Flow_Rate_per_Floor_Area",
       "Flow_Rate_per_Person"
     ],
     "换气": [
@@ -1070,7 +1040,7 @@
       "Heater_Thermal_Efficiency"
     ],
     "温度": [
-      "Heater_Setpoint_Temperature_Schedule_Name",
+      "Setpoint_Temperature_Schedule_Name",
       "Deadband_Temperature_Difference",
       "Maximum_Temperature_Limit"
     ],
@@ -1081,36 +1051,38 @@
     "损失": [
       "Off_Cycle_Loss_Coefficient_to_Ambient_Temperature",
       "On_Cycle_Loss_Coefficient_to_Ambient_Temperature"
+    ],
+    "待机": [
+      "Off_Cycle_Parasitic_Fuel_Consumption_Rate"
     ]
   },
   "Curve:Quadratic": {
     "系数": [
-      "Coefficient_1_Constant",
-      "Coefficient_2_x",
-      "Coefficient_3_x2"
+      "Coefficient1_Constant",
+      "Coefficient2_x",
+      "Coefficient3_x2"
     ],
     "范围": [
       "Minimum_Value_of_x",
       "Maximum_Value_of_x"
     ],
     "曲线": [
-      "Coefficient_1_Constant",
-      "Coefficient_2_x",
-      "Coefficient_3_x2"
+      "Coefficient1_Constant",
+      "Coefficient2_x",
+      "Coefficient3_x2"
     ],
     "性能": [
-      "Coefficient_1_Constant",
-      "Coefficient_2_x",
-      "Coefficient_3_x2"
+      "Coefficient1_Constant",
+      "Coefficient2_x",
+      "Coefficient3_x2"
     ]
   },
   "Curve:Biquadratic": {
     "系数": [
-      "Coefficient_1_Constant",
-      "Coefficient_2_x",
-      "Coefficient_3_x2",
-      "Coefficient_4_y",
-      "Coefficient_5_x2y"
+      "Coefficient1_Constant",
+      "Coefficient2_x",
+      "Coefficient3_x2",
+      "Coefficient4_y"
     ],
     "范围": [
       "Minimum_Value_of_x",
@@ -1119,18 +1091,16 @@
       "Maximum_Value_of_y"
     ],
     "曲线": [
-      "Coefficient_1_Constant",
-      "Coefficient_2_x",
-      "Coefficient_3_x2",
-      "Coefficient_4_y",
-      "Coefficient_5_x2y"
+      "Coefficient1_Constant",
+      "Coefficient2_x",
+      "Coefficient3_x2",
+      "Coefficient4_y"
     ],
     "性能": [
-      "Coefficient_1_Constant",
-      "Coefficient_2_x",
-      "Coefficient_3_x2",
-      "Coefficient_4_y",
-      "Coefficient_5_x2y"
+      "Coefficient1_Constant",
+      "Coefficient2_x",
+      "Coefficient3_x2",
+      "Coefficient4_y"
     ]
   },
   "Fan:SystemModel": {
@@ -1138,10 +1108,14 @@
       "Motor_Efficiency"
     ],
     "效率": [
-      "Motor_Efficiency"
+      "Motor_Efficiency",
+      "Fan_Total_Efficiency"
     ],
     "功率": [
-      "Design_Power_Size_With_Deficient_Pressure"
+      "Design_Electric_Power_Consumption"
+    ],
+    "压升": [
+      "Design_Pressure_Rise"
     ]
   },
   "Coil:Heating:Fuel": {
@@ -1152,30 +1126,27 @@
       "Burner_Efficiency"
     ],
     "容量": [
-      "Capacity"
+      "Nominal_Capacity"
     ]
   },
   "Coil:Heating:Electric": {
     "效率": [
       "Efficiency"
     ],
-    "功率": [
-      "Design_Power"
-    ],
     "容量": [
-      "Capacity"
+      "Nominal_Capacity"
     ]
   },
   "Coil:Cooling:DX:TwoSpeed": {
     "高速COP": [
-      "High_Speed_Gross_Rated_COP"
+      "High_Speed_Gross_Rated_Cooling_COP"
     ],
     "低速COP": [
-      "Low_Speed_Gross_Rated_COP"
+      "Low_Speed_Gross_Rated_Cooling_COP"
     ],
     "效率": [
-      "High_Speed_Gross_Rated_COP",
-      "Low_Speed_Gross_Rated_COP"
+      "High_Speed_Gross_Rated_Cooling_COP",
+      "Low_Speed_Gross_Rated_Cooling_COP"
     ]
   },
   "Chiller:Electric:ReformulatedEIR": {
@@ -1189,16 +1160,35 @@
       "Reference_Leaving_Chilled_Water_Temperature"
     ]
   },
-  "ZoneHVAC:EnergyRecoveryVentilator": {
-    "显热": [
-      "Sensible_Effectiveness"
+  "ZoneHVAC:EnergyRecoveryVentilator": {},
+  "Chiller:Electric": {
+    "效率": [
+      "Nominal_COP"
     ],
-    "潜热": [
-      "Latent_Effectiveness"
+    "COP": [
+      "Nominal_COP"
+    ]
+  },
+  "Refrigeration:CompressorRack": {
+    "效率": [
+      "Design_Compressor_Rack_COP"
     ],
-    "热回收": [
-      "Sensible_Effectiveness",
-      "Latent_Effectiveness"
+    "COP": [
+      "Design_Compressor_Rack_COP"
+    ],
+    "风机": [
+      "Design_Condenser_Fan_Power"
+    ]
+  },
+  "Refrigeration:Case": {
+    "风机": [
+      "Operating_Case_Fan_Power_per_Unit_Length"
+    ],
+    "照明": [
+      "Standard_Case_Lighting_Power_per_Unit_Length"
+    ],
+    "除霜": [
+      "Case_Defrost_Power_per_Unit_Length"
     ]
   }
 }

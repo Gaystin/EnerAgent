@@ -101,6 +101,14 @@ modifications数组应包含至少{min_modifications}-{max_modifications}条修�
   - 如果知识库返回ZoneHVAC:IdealLoadsAirSystem → 考虑"热回收效率、供风阈值、湿度阈值等运行参数优化"。
   - 如果知识库返回Fan:* / AirTerminal:* / ZoneHVAC:FourPipeFanCoil → 考虑"风机、末端风量、再热与效率优化"。
   - 如果知识库返回Coil:* / HeatExchanger:* → 考虑"盘管工况、换热效率、流量与温差优化"。
+  - 如果候选中存在 Coil:Heating:Fuel，必须评估 Burner_Efficiency 提升；存在 Coil:Cooling:DX:TwoSpeed，必须同时评估 High_Speed_Gross_Rated_Cooling_COP 和 Low_Speed_Gross_Rated_Cooling_COP。
+  - 如果候选中存在 WaterHeater:Mixed，必须评估 Heater_Thermal_Efficiency、Off_Cycle_Parasitic_Fuel_Consumption_Rate、Off_Cycle_Loss_Coefficient_to_Ambient_Temperature 和 On_Cycle_Loss_Coefficient_to_Ambient_Temperature。
+  - 如果候选中存在 Refrigeration:CompressorRack，必须评估 Design_Compressor_Rack_COP 和 Design_Condenser_Fan_Power；存在 Refrigeration:Case，评估风机、照明和除霜耗能，保持冷藏温度和冷藏需求。
+  - 如果候选中存在 WindowMaterial:SimpleGlazingSystem，必须评估 UFactor 降低，不能只考虑太阳得热系数。
+  - 如果候选中存在 Boiler:HotWater，必须评估 Nominal_Thermal_Efficiency 提升；存在 Chiller:Electric，必须评估 Nominal_COP 提升，在保持供热和供冷需求的条件下减少设备能耗。
+  - 如果候选中存在 Fan:SystemModel，必须评估 Fan_Total_Efficiency 和 Motor_Efficiency，结合设计电功率是否自动计算及其计算方法判断生效字段；Design_Pressure_Rise 仅在可减少风道阻力且保持送风需求时评估，不能与 Fan:ConstantVolume 的 Pressure_Rise 混用。
+  - 设备效率和COP的提升建议使用基于 existing_value 的表达式，按每个实例的当前值计算；效率表达式限制在1以内。不要批量设置同一绝对效率值而降低原本效率更高的实例。
+  - 对上述实际存在且数值可修改的字段逐项评估收益，在有合理节能潜力时提出具体修改方案并说明原因；无收益或不适用时说明依据。不得因未使用而跳过评估，也不得仅为覆盖数量削减供暖、热水或冷藏服务需求。
   - 如果知识库返回Boiler:* / Chiller:* / CoolingTower:* / Pump:* → 考虑"冷热源效率、容量、流量、扬程与风机功率优化"。
   - 优化方向可以扩展思考，但最终对象与字段必须落在上方候选列表内。
   - **优化方向可以扩展思考，但最终对象与字段必须落在上方候选列表内**
@@ -169,6 +177,7 @@ class DecisionPromptBuilder:
         request += (
             f"\n【建筑模式判定】当前建筑为{mode}，供暖/制冷能耗比={ratio_text}。"
             f"Fraction_Lost、Fraction_Radiant 等内部热分配参数必须遵守该模式约束，避免在不同轮次之间反复震荡。"
+            f"无HVAC区域的 ElectricEquipment.Fraction_Lost 必须保持原值。降低此值会增加区域得热，不能作为这些区域的供暖节能措施。"
         )
 
         if bool(getattr(self, 'early_stop_target_enabled', True)):
