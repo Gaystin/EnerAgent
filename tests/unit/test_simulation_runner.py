@@ -13,11 +13,12 @@ def test_run_simulation_copies_auxiliary_files_into_temporary_directory(tmp_path
     schedule_path = input_dir / "in.schedules.csv"
     schedule_path.write_text("value\n1\n", encoding="utf-8")
 
+    monkeypatch.chdir(tmp_path)
     simulation_runner = SimulationRunner()
     simulation_runner.logger = Mock()
     simulation_runner.eplus_exe = "energyplus.exe"
-    simulation_runner.epw_path = str(input_dir / "weather.epw")
-    simulation_runner.optimization_dir = str(tmp_path / "results")
+    simulation_runner.epw_path = "inputs/weather.epw"
+    simulation_runner.optimization_dir = "results"
     simulation_runner.auxiliary_file_paths = [str(schedule_path)]
     simulation_runner._log_context = Mock()
     simulation_runner._record_workflow_timing = Mock()
@@ -25,6 +26,10 @@ def test_run_simulation_copies_auxiliary_files_into_temporary_directory(tmp_path
 
     def fake_run(command, **kwargs):
         run_directory = Path(command[command.index("-d") + 1])
+        assert run_directory.is_absolute()
+        assert Path(kwargs["cwd"]) == run_directory
+        assert Path(command[command.index("-w") + 1]) == input_dir / "weather.epw"
+        assert Path(command[-1]).parent == run_directory
         assert (run_directory / "in.schedules.csv").read_text(encoding="utf-8") == "value\n1\n"
         return Mock(returncode=1, stderr=b"")
 

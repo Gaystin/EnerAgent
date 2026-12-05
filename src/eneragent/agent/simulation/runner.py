@@ -101,7 +101,7 @@ class SimulationRunner(SimulationRules):
             os.makedirs(run_dir, exist_ok=True)
 
             # 在唯一临时目录运行，避免ReadVarsESO与历史文件锁冲突
-            temp_parent = os.path.join(self.optimization_dir, "_temp_runs")
+            temp_parent = os.path.abspath(os.path.join(self.optimization_dir, "_temp_runs"))
             os.makedirs(temp_parent, exist_ok=True)
             temp_run_dir = tempfile.mkdtemp(prefix=f"{workflow_id or 'wf0'}_{iteration_name}_", dir=temp_parent)
 
@@ -116,7 +116,7 @@ class SimulationRunner(SimulationRules):
             # 运行EnergyPlus
             cmd = [
                 self.eplus_exe,
-                "-w", self.epw_path,
+                "-w", os.path.abspath(self.epw_path),
                 "-d", temp_run_dir,
                 "-r",
                 sim_idf
@@ -124,7 +124,10 @@ class SimulationRunner(SimulationRules):
 
             self.logger.info(f"执行EnergyPlus: {iteration_name}")
             # 使用二进制捕获后手动容错解码，避免Windows默认GBK解码失败
-            result = subprocess.run(cmd, capture_output=True, text=False, timeout=SIMULATION_TIMEOUT_SECONDS)
+            # ReadVars writes files in the child process working directory.
+            result = subprocess.run(
+                cmd, cwd=temp_run_dir, capture_output=True, text=False, timeout=SIMULATION_TIMEOUT_SECONDS
+            )
 
             if result.returncode == 0:
                 # 回写产物到稳定目录，供后续提取与可视化读取

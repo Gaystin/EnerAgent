@@ -101,6 +101,7 @@ class EnergyPlusWorkflow(
         self.num_workflows = num_workflows
         self.workflows = {}
         self.workflows_lock = Lock()
+        self._run_owner = self
         self.logger.info(f"初始化{num_workflows}条并行工作流")
         self.optimization_mode = self._normalize_optimization_mode(optimization_mode)
 
@@ -170,32 +171,26 @@ class EnergyPlusWorkflow(
                 self._log_context.iteration = iteration
 
                 with self.workflows_lock:
-                    current_idf_path = self.workflows[workflow_id]['current_idf_path']
-                    self.current_idf_path = current_idf_path
+                    wf = self.workflows[workflow_id]
+                    self.current_idf_path = wf['current_idf_path']
                     self.current_workflow_id = workflow_id
-                    self.iteration_history = self.workflows[workflow_id]['iteration_history']
-                    self.best_metrics = self.workflows[workflow_id]['best_metrics']
-                    self.best_iteration = self.workflows[workflow_id]['best_iteration']
-                    self.field_modification_history = dict(self.workflows[workflow_id].get('field_modification_history', {}))
-                    self.last_round_fields = set(self.workflows[workflow_id].get('last_round_fields', set()))
+                    self.iteration_history = wf['iteration_history']
+                    self.best_metrics = wf['best_metrics']
+                    self.best_iteration = wf['best_iteration']
+                    self.field_modification_history = dict(wf['field_modification_history'])
+                    self.last_round_fields = set(wf['last_round_fields'])
+                    self.field_locks = dict(wf['field_locks'])
 
+                sim_idf = self.current_idf_path
+                candidate_modified_idf = None
                 if iteration == 0:
-                    sim_idf = current_idf_path
                     iter_name = "initial_baseline"
                 else:
-                    with self.workflows_lock:
-                        current_metrics = self.workflows[workflow_id]['iteration_history'][-1]['metrics']
+                    current_metrics = self.iteration_history[-1]['metrics']
                     if not current_metrics:
                         self.logger.error(f"第{iteration}轮无有效指标，中断优化")
                         break
 
-                    # 生成优化建议（保持原逻辑）
-                    with self.workflows_lock:
-                        self.current_idf_path = self.workflows[workflow_id]['current_idf_path']
-                        self.current_workflow_id = workflow_id
-                        self.iteration_history = self.workflows[workflow_id]['iteration_history']
-                        self.field_modification_history = dict(self.workflows[workflow_id].get('field_modification_history', {}))
-                        self.last_round_fields = set(self.workflows[workflow_id].get('last_round_fields', set()))
                     plan = self.generate_optimization_suggestions(current_metrics, iteration)
                     if not plan:
                         self.logger.warning(f"第{iteration}轮LLM无法生成建议，使用默认方案")
@@ -204,78 +199,63 @@ class EnergyPlusWorkflow(
                         self.logger.error(f"第{iteration}轮无有效计划，中断优化")
                         break
 
-                    # 应用优化（保持并行安全）
-                    candidate_modified_idf = None
-                    # 仅统计每轮最终执行的建议（中间重试不统计）
-                    self._update_suggestion_frequency_for_workflow(workflow_id, plan)
-                    with self.workflows_lock:
-                        self.current_idf_path = self.workflows[workflow_id]['current_idf_path']
-                        self.current_workflow_id = workflow_id
-                        self.iteration_history = self.workflows[workflow_id]['iteration_history']
-                        self.field_modification_history = dict(self.workflows[workflow_id].get('field_modification_history', {}))
-                        self.last_round_fields = set(self.workflows[workflow_id].get('last_round_fields', set()))
-                        modified_idf_path = self.apply_optimization(plan, iteration)
-                        self.workflows[workflow_id]['field_modification_history'] = dict(self.field_modification_history)
-                        self.workflows[workflow_id]['last_round_fields'] = set(self.last_round_fields)
-
-                    if not modified_idf_path or not os.path.exists(modified_idf_path):
-                        self.logger.warning(f"第{iteration}轮优化应用失败，使用当前IDF重新运行")
-                        sim_idf = current_idf_path
+                    candidate = self.apply_optimization(plan, iteration)
+                    if candidate and os.path.isfile(candidate):
+                        candidate_modified_idf = candidate
+                        sim_idf = candidate
                     else:
-                        sim_idf = modified_idf_path
-                        candidate_modified_idf = modified_idf_path
-
+                        self.logger.warning(f"第{iteration}轮优化未生成修改后的IDF，使用当前IDF重新运行")
                     iter_name = f"iteration_{iteration}"
 
                 sim_dir = self.run_simulation(sim_idf, iter_name, workflow_id=workflow_id)
                 if not sim_dir:
                     self.logger.error(f"第{iteration}轮模拟失败，中断优化")
                     break
-
                 metrics = self.extract_metrics(sim_dir)
                 if not metrics:
                     self.logger.error(f"第{iteration}轮无法提取能耗数据，中断优化")
                     break
 
-                # 仅在新IDF模拟与提取都成功后，才把它确认为工作流当前IDF
-                if iteration > 0 and 'candidate_modified_idf' in locals() and candidate_modified_idf and os.path.exists(candidate_modified_idf):
-                    with self.workflows_lock:
-                        self.workflows[workflow_id]['current_idf_path'] = candidate_modified_idf
+                # 文件、锁和统计只在仿真成功后一起接受。
+                parameter_updates = self.round_parameter_updates if candidate_modified_idf else []
+                parameter_details = self.round_parameter_detail_lines if candidate_modified_idf else []
+                if candidate_modified_idf:
+                    self.current_idf_path = candidate_modified_idf
+                    self.field_locks.update(self.round_boundary_locks)
+                self._update_field_modification_history(parameter_updates)
+
+                delta_saved_for_effectiveness = None
+                if iteration > 0:
+                    previous = self.iteration_history[-1]['metrics']
+                    prev_total = float(previous.get('total_site_energy_kwh', 0.0) or 0.0)
+                    curr_total = float(metrics.get('total_site_energy_kwh', 0.0) or 0.0)
+                    delta_saved_for_effectiveness = prev_total - curr_total
 
                 with self.workflows_lock:
-                    self.workflows[workflow_id]['iteration_history'].append({
+                    wf['iteration_history'].append({
                         'iteration': iteration,
                         'metrics': metrics,
                         'idf_path': sim_idf,
                         'plan_description': '基准模拟' if iteration == 0 else '优化方案',
                         'is_early_stop_trigger_iteration': False,
                         'early_stop_reason': '',
-                        'parameter_detail_lines': list(self.workflows[workflow_id].get('last_parameter_detail_lines', []) or []),
-                        'parameter_updates': list(self.workflows[workflow_id].get('last_parameter_updates', []) or [])
+                        'parameter_detail_lines': list(parameter_details),
+                        'parameter_updates': list(parameter_updates),
                     })
-                    self.iteration_history = self.workflows[workflow_id]['iteration_history']
-                    self.best_metrics = self.workflows[workflow_id]['best_metrics']
-                    self.best_iteration = self.workflows[workflow_id]['best_iteration']
+                    wf['last_parameter_detail_lines'] = list(parameter_details)
+                    wf['last_parameter_updates'] = list(parameter_updates)
+                    if candidate_modified_idf:
+                        wf['current_idf_path'] = self.current_idf_path
+                        wf['field_locks'] = dict(self.field_locks)
+                    wf['field_modification_history'] = dict(self.field_modification_history)
+                    wf['last_round_fields'] = set(self.last_round_fields)
 
+                self._update_suggestion_frequency_for_workflow(workflow_id, iteration, parameter_updates)
                 self._print_iteration_savings(metrics, iteration)
                 self.update_best_metrics(metrics, iteration)
-
-                delta_saved_for_effectiveness = None
                 with self.workflows_lock:
-                    self.workflows[workflow_id]['best_metrics'] = self.best_metrics
-                    self.workflows[workflow_id]['best_iteration'] = self.best_iteration
-                    self.workflows[workflow_id]['field_modification_history'] = dict(self.field_modification_history)
-                    self.workflows[workflow_id]['last_round_fields'] = set(self.last_round_fields)
-
-                    # 记录本轮相对上一轮的实际收益，供后续LLM学习有效字段
-                    if iteration > 0 and len(self.workflows[workflow_id]['iteration_history']) >= 2:
-                        prev_metrics = self.workflows[workflow_id]['iteration_history'][-2].get('metrics', {})
-                        try:
-                            prev_total = float(prev_metrics.get('total_site_energy_kwh', 0.0) or 0.0)
-                            curr_total = float(metrics.get('total_site_energy_kwh', 0.0) or 0.0)
-                            delta_saved_for_effectiveness = prev_total - curr_total
-                        except Exception:
-                            delta_saved_for_effectiveness = 0.0
+                    wf['best_metrics'] = self.best_metrics
+                    wf['best_iteration'] = self.best_iteration
 
                 if delta_saved_for_effectiveness is not None:
                     self._update_effectiveness_history(workflow_id, delta_saved_for_effectiveness)

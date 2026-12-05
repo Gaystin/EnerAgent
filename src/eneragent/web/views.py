@@ -212,7 +212,7 @@ def _render_workflow_best_section(
             }
 
             if object_freq or field_freq:
-                st.markdown("### Suggested Object and Field Frequency")
+                st.markdown("### Applied Object and Field Frequency")
                 st.markdown("#### Object Frequency")
                 if object_freq:
                     object_df = pd.DataFrame(

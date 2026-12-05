@@ -32,6 +32,8 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
         try:
             IDF.setiddname(self.idd_path)
             self.base_idf = IDF(self.current_idf_path)
+            if self.knowledge_base is not None:
+                self.knowledge_base._analyze_modifiable_fields(self.base_idf)
         except Exception as e:
             self.logger.error(f"加载当前IDF失败: {e}")
             return None
@@ -411,9 +413,10 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
 
     def _request_plan_from_llm(self, system_prompt, user_prompt, temperature=0.0):
         """统一的LLM请求入口，负责调用与token日志和详细token统计。"""
+        owner = self._run_owner
         with self.workflows_lock:
-            self.llm_calls_count += 1
-            call_index = self.llm_calls_count
+            owner.llm_calls_count += 1
+            call_index = owner.llm_calls_count
 
         workflow_id = getattr(self._log_context, 'workflow_id', None) or getattr(self, 'current_workflow_id', None)
         iteration_in_context = getattr(self._log_context, 'iteration', None)
@@ -459,10 +462,15 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
         total_tokens = getattr(usage, 'total_tokens', input_tokens + output_tokens)
 
         # 分别累计
-        self.total_input_tokens += input_tokens
-        self.total_output_tokens += output_tokens
-        self.total_cached_input_tokens += cached_input_tokens
-        self.total_tokens_used = getattr(self, 'total_tokens_used', 0) + total_tokens
+        with self.workflows_lock:
+            owner.total_input_tokens += input_tokens
+            owner.total_output_tokens += output_tokens
+            owner.total_cached_input_tokens += cached_input_tokens
+            owner.total_tokens_used += total_tokens
+            totals = (
+                owner.total_input_tokens, owner.total_output_tokens,
+                owner.total_cached_input_tokens, owner.total_tokens_used,
+            )
 
         # 记录到对应工作流，便于按轮次导出 token 明细
         if workflow_id and workflow_id in self.workflows:
@@ -485,10 +493,10 @@ class DecisionAgent(DecisionPromptBuilder, PlanParser, PlanValidator, PlanRepair
         self.logger.info(f"  - Cached Input Tokens: {cached_input_tokens:,}")
         self.logger.info(f"  - Temperature: {temperature}")
         self.logger.info(f"  - 本次总计: {total_tokens:,} tokens")
-        self.logger.info(f"  - 累计 Input: {self.total_input_tokens:,} tokens")
-        self.logger.info(f"  - 累计 Output: {self.total_output_tokens:,} tokens")
-        self.logger.info(f"  - 累计 Cached Input: {self.total_cached_input_tokens:,} tokens")
-        self.logger.info(f"  - 累计总计: {self.total_tokens_used:,} tokens")
+        self.logger.info(f"  - 累计 Input: {totals[0]:,} tokens")
+        self.logger.info(f"  - 累计 Output: {totals[1]:,} tokens")
+        self.logger.info(f"  - 累计 Cached Input: {totals[2]:,} tokens")
+        self.logger.info(f"  - 累计总计: {totals[3]:,} tokens")
         return plan
 
     def _print_modification_statistics(self, target_updates):

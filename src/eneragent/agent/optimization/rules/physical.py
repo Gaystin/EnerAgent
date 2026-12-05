@@ -377,11 +377,10 @@ class PhysicalRules:
                             if new_num is not None and new_num < min_allowed:
                                 # 设置为累计下限并锁定该字段以防后续轮次继续降低
                                 _set_value(obj_type_u, obj_name_u, field_name, round(min_allowed, 8), 'infiltration_cumulative_min_40pct')
-                                # 记录字段锁
-                                if not hasattr(self, 'field_locks'):
-                                    self.field_locks = {}
-                                lock_key = f"{obj_type_u}.{obj_name_u}.{str(field_name).upper()}"
-                                self.field_locks[lock_key] = 'cumulative_reduction_exceeded_60%_locked'
+                                key = (obj_type_u, obj_name_u, str(field_name).upper())
+                                self.pending_boundary_locks[key] = (
+                                    round(min_allowed, 8), 'cumulative_reduction_exceeded_60%_locked'
+                                )
             except Exception:
                 continue
         # ========== 结束新增约束 ==========
@@ -725,59 +724,12 @@ class PhysicalRules:
                             min_cumulative = baseline_mat_val * 0.60
                             if new_num < min_cumulative * (1 - EPS):
                                 _set_value(obj_type_u, obj_name_u, upd.get('field'), round(min_cumulative, 8), 'material_cond_cumulative_min_60pct')
-                                # 锁定字段，防止后续轮次继续降低
-                                if not hasattr(self, 'field_locks'):
-                                    self.field_locks = {}
-                                lock_key = f"{obj_type_u}.{obj_name_u}.CONDUCTIVITY"
-                                self.field_locks[lock_key] = 'conductivity_cumulative_reduction_exceeded_40%_locked'
+                                new_num = min_cumulative
+                            if abs(new_num - min_cumulative) <= abs(min_cumulative) * EPS:
+                                self.pending_boundary_locks[key_cond] = (
+                                    round(min_cumulative, 8), 'conductivity_cumulative_reduction_exceeded_40%_locked'
+                                )
 
-                # Material:NoMass 的 Thermal_Resistance 单轮与累计约束（只允许增幅受限）
-                if obj_type_u == 'MATERIAL:NOMASS':
-                    key_r = (obj_type_u, obj_name_u, 'THERMAL_RESISTANCE')
-                    # 获取基准与当前值
-                    baseline_r = None
-                    current_r = None
-                    if baseline_obj is not None:
-                        for fn in getattr(baseline_obj, 'fieldnames', []):
-                            if str(fn).upper().replace(' ', '') == 'THERMAL_RESISTANCE':
-                                try:
-                                    baseline_r = float(getattr(baseline_obj, fn, None))
-                                except Exception:
-                                    baseline_r = None
-                                break
-                    if base_obj is not None:
-                        for fn in getattr(base_obj, 'fieldnames', []):
-                            if str(fn).upper().replace(' ', '') == 'THERMAL_RESISTANCE':
-                                try:
-                                    current_r = float(getattr(base_obj, fn, None))
-                                except Exception:
-                                    current_r = None
-                                break
-
-                    if key_r in updates_by_key:
-                        upd_r = updates_by_key[key_r]
-                        try:
-                            new_r = float(upd_r.get('value'))
-                        except Exception:
-                            new_r = None
-
-                        if current_r is not None and new_r is not None:
-                            # 单轮增幅 ≤20%：新值 <= 当前 * 1.20
-                            max_single = current_r * 1.20
-                            if new_r > max_single:
-                                _set_value(obj_type_u, obj_name_u, upd_r.get('field'), round(max_single, 8), 'nomass_r_single_step_max_20pct')
-                                new_r = max_single
-
-                            # 累计增幅 ≤50%：相对于第0轮基准不得超过基准 * 1.50
-                            if baseline_r is not None:
-                                max_cumulative = baseline_r * 1.50
-                                if new_r > max_cumulative:
-                                    _set_value(obj_type_u, obj_name_u, upd_r.get('field'), round(max_cumulative, 8), 'nomass_r_cumulative_max_50pct')
-                                    # 锁定字段，防止后续轮次继续增大
-                                    if not hasattr(self, 'field_locks'):
-                                        self.field_locks = {}
-                                    lock_key = f"{obj_type_u}.{obj_name_u}.THERMAL_RESISTANCE"
-                                    self.field_locks[lock_key] = 'nomass_r_cumulative_increase_exceeded_50%_locked'
             except Exception:
                 pass
             # Material参数约束：基于EnergyPlus实际应用范围（非过度限制）
@@ -793,7 +745,7 @@ class PhysicalRules:
 
             for field_name, (lo, hi) in field_ranges.items():
                 val, was_modified = _get_value(obj_type_u, obj_name_u, field_name)
-                if val is None:
+                if not was_modified or val is None:
                     continue
                 
                 num_val = _to_float(val)
@@ -818,7 +770,7 @@ class PhysicalRules:
             k_val, k_mod = _get_value(obj_type_u, obj_name_u, 'Conductivity')
             k_num = _to_float(k_val)
             
-            if k_num is not None and k_num > 0:
+            if k_mod and k_num is not None and k_num > 0:
                 # 根据材料名称判断物理属性，设置导热系数最低下限（仅防止CTF失败）
                 mat_name_lower = obj_name_u.lower()
                 k_min = 0.01  # 全局最低下限：防止导热系数过低到不物理
@@ -877,7 +829,7 @@ class PhysicalRules:
             rho_num = _to_float(rho_val)
             cp_num = _to_float(cp_val)
 
-            if k_num is not None and rho_num is not None and cp_num is not None:
+            if k_mod and k_num is not None and rho_num and cp_num:
                 alpha = k_num / (rho_num * cp_num)
                 # 宽松的热扩散率范围：[1e-7, 1e-3]
                 # 只在明显错误时（超过范围太多）才调整
@@ -894,36 +846,29 @@ class PhysicalRules:
                             _set_value(obj_type_u, obj_name_u, 'Conductivity', target_k,
                                       f'thermal_diffusivity_extreme_value_fix_alpha_{alpha:.2e}')
 
-        # ========== 处理 Material:NoMass 约束（防止热阻过度修改） ==========
-        # 基于全量Case IDF统计：Thermal_Resistance 实际范围 [0.001, 5.31] m²·K/W
-        nomass_keys = set()
-        for upd in target_updates:
-            obj_type_u = str(upd.get('type', '')).upper()
-            obj_name_u = str(upd.get('name', '')).upper()
-            if obj_type_u == 'MATERIAL:NOMASS':
-                nomass_keys.add((obj_type_u, obj_name_u))
-
-        for obj_type_u, obj_name_u in nomass_keys:
-            # Thermal_Resistance 范围约束
-            r_val, r_mod = _get_value(obj_type_u, obj_name_u, 'Thermal_Resistance')
-            if r_val is not None:
-                r_num = _to_float(r_val)
-                if r_num is not None:
-                    # 防止热阻过低（需要足够的隔热性）或过高（不物理）
-                    # 实际范围 [0.001, 5.31]，设置约束范围 [0.0001, 20]
-                    r_min, r_max = 0.0001, 20.0
-                    baseline_material = baseline_obj_lookup.get((obj_type_u, obj_name_u))
-                    if r_mod and baseline_material is not None:
-                        baseline_field = _find_field_name(baseline_material, 'Thermal_Resistance')
-                        baseline_r = float(getattr(baseline_material, baseline_field))
-                        r_min = max(r_min, baseline_r * 0.50)
-                        r_max = min(r_max, baseline_r * 1.50)
-                    if r_num < r_min:
-                        _set_value(obj_type_u, obj_name_u, 'Thermal_Resistance', r_min,
-                                  'thermal_resistance_out_of_bounds_minimum')
-                    elif r_num > r_max:
-                        _set_value(obj_type_u, obj_name_u, 'Thermal_Resistance', r_max,
-                                  'thermal_resistance_out_of_bounds_maximum')
+        # Material:NoMass 的单轮及累计热阻限制统一生效。
+        for (obj_type, obj_name, field), update in updates_by_key.items():
+            if (obj_type, field) != ('MATERIAL:NOMASS', 'THERMAL_RESISTANCE'):
+                continue
+            value = _to_float(update['value'])
+            current = _to_float(update['old_value'])
+            if value is None or current is None:
+                continue
+            lower, upper = 0.0001, min(20.0, current * 1.20)
+            baseline_material = baseline_obj_lookup.get((obj_type, obj_name))
+            baseline = _to_float(getattr(baseline_material, 'Thermal_Resistance', None))
+            cumulative_maximum = None
+            if baseline is not None:
+                cumulative_maximum = baseline * 1.50
+                lower = max(lower, baseline * 0.50)
+                upper = min(upper, cumulative_maximum)
+            bounded = _clamp(value, lower, upper) if lower <= upper else current
+            if bounded != value:
+                _set_value(obj_type, obj_name, 'Thermal_Resistance', bounded, 'nomass_thermal_resistance_bounds')
+            if cumulative_maximum is not None and current < cumulative_maximum == bounded:
+                self.pending_boundary_locks[(obj_type, obj_name, field)] = (
+                    bounded, 'nomass_r_cumulative_increase_exceeded_50%_locked'
+                )
 
         # ========== 处理 Coil:Heating:Water 与 Coil:Cooling:Water 参数约束 ==========
         coil_heating_water_keys = set()

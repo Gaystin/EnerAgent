@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import copy
 from time import perf_counter
 
 
@@ -44,8 +45,15 @@ class ParallelWorkflowRunner:
         with ThreadPoolExecutor(max_workers=self.num_workflows) as executor:
             futures = []
             for workflow_id in self.workflows.keys():
+                # Agents use instance attributes for the active round. Keep them worker-local.
+                # The registry, synchronization lock, logger and client remain shared.
+                worker = copy(self)
+                worker.initialize_climate_agent()
+                if getattr(self, "knowledge_base", None) is not None:
+                    worker.knowledge_base = copy(self.knowledge_base)
+                    worker.knowledge_base._modifiable_fields_cache = {}
                 future = executor.submit(
-                    self._single_workflow_optimization_loop,
+                    worker._single_workflow_optimization_loop,
                     workflow_id,
                     max_iterations
                 )

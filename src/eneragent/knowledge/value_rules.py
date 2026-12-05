@@ -1,3 +1,13 @@
+from __future__ import annotations
+
+from math import isfinite
+
+
+def is_numeric_idf_value(value) -> bool:
+    """Check values parsed by eppy using the IDD field type or N/A field marker."""
+    return type(value) in (int, float) and isfinite(value)
+
+
 def is_special_value(value) -> bool:
     """检测字段值是否为EnergyPlus特殊关键字（不应修改）。"""
     if not isinstance(value, str):

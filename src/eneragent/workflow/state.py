@@ -12,6 +12,7 @@ def create_workflow_state(idf_path: str, logger) -> dict:
         "field_effectiveness": {},
         "object_effectiveness": {},
         "last_round_fields": set(),
+        "field_locks": {},
         "suggestion_object_frequency": {},
         "suggestion_field_frequency": {},
         "suggestion_object_frequency_by_iteration": {},

@@ -2,10 +2,9 @@
 from __future__ import annotations
 
 import re
-from math import isfinite
+from typing import Dict, List, Optional, Set, Tuple
 
 from eppy.modeleditor import IDF
-from typing import Dict, List, Optional, Set, Tuple
 
 from eneragent.agent.context.prompts import build_novelty_directive, build_retry_anti_repeat_directive, get_field_usage_summary
 from eneragent.agent.decision.plan_parser import extract_plan_field_keys
@@ -14,7 +13,7 @@ from eneragent.agent.decision.prompts import build_system_prompt, build_user_pro
 from eneragent.agent.optimization.rules.temperature import contains_threshold_intent, get_temperature_mapping_issue
 from eneragent.knowledge.field_catalog import FieldCatalog
 from eneragent.knowledge.idd_parser import IDDParser
-from eneragent.knowledge.value_rules import build_balanced_expression_for_field, is_numeric_value, is_special_value
+from eneragent.knowledge.value_rules import build_balanced_expression_for_field, is_numeric_idf_value, is_numeric_value, is_special_value
 
 
 class EnergyPlusKnowledgeBase(IDDParser, FieldCatalog):
@@ -46,11 +45,7 @@ class EnergyPlusKnowledgeBase(IDDParser, FieldCatalog):
             fields = set()
             for obj in objects:
                 for field, value in zip(obj.fieldnames, obj.obj):
-                    try:
-                        numeric = float(value)
-                    except (TypeError, ValueError):
-                        continue
-                    if isfinite(numeric):
+                    if is_numeric_idf_value(value):
                         fields.add(field)
             self._modifiable_fields_cache[object_type] = fields
 

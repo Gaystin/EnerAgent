@@ -6,6 +6,8 @@ import re
 
 from eppy.modeleditor import IDF
 
+from eneragent.knowledge.value_rules import is_numeric_idf_value
+
 
 class IDFModifier:
     def apply_optimization(self, plan, iteration):
@@ -77,7 +79,6 @@ class IDFModifier:
 
         if written_path:
             self.logger.info(f"✓ 优化修改完成: {output_idf}")
-            self.current_idf_path = output_idf
             return output_idf
         
         self.logger.warning("⚠ 优化修改未生成输出文件")
@@ -134,14 +135,11 @@ class IDFModifier:
         默认策略：同一对象类型下的同字段修改，应用到全部实例，避免漏改。
         """
         target_updates = []
-        self.last_round_fields = set()
+        self.round_parameter_detail_lines = []
+        self.round_parameter_updates = []
+        self.round_boundary_locks = {}
+        self.pending_boundary_locks = {}
         skipped_noop_count = 0
-
-        current_workflow_id = getattr(self, 'current_workflow_id', None)
-        if current_workflow_id and current_workflow_id in self.workflows:
-            # 开始新一轮修改前清空缓存，避免沿用上一轮数据
-            self.workflows[current_workflow_id]['last_parameter_detail_lines'] = []
-            self.workflows[current_workflow_id]['last_parameter_updates'] = []
 
         def _values_equivalent(a, b):
             if a is None and b is None:
@@ -240,36 +238,26 @@ class IDFModifier:
                             f"无法匹配字段 '{clean_field}'，可用字段数={len(valid_attrs)}"
                         )
                         continue
-                    # 读取当前实例的原值（先于可修改字段判断），以做更精确的逐实例判断
                     old_value = getattr(obj, target_attr, None)
+                    if not is_numeric_idf_value(old_value):
+                        self.logger.info(
+                            f"  [跳过修改] {target_obj_type} ({obj_name}): {target_attr} 无可修改数值"
+                        )
+                        continue
 
-                    # 如果知识库已分析出该对象类型的可修改字段集合，且目标字段不在集合中，
-                    # 则仅当当前实例也没有可用数值时才跳过（避免因为同类型其他实例缺失字段而误跳过）。
                     try:
-                        modifiable = self.knowledge_base._get_modifiable_fields(target_obj_type)
-                    except Exception:
-                        modifiable = set()
-
-                    if modifiable and (target_attr not in modifiable):
-                        if not self._is_numeric_value(old_value):
-                            self.logger.info(
-                                f"  [跳过修改] {target_obj_type} ({obj_name}): {target_attr} 未被标记为可修改字段，且当前实例无数值，跳过"
-                            )
+                        final_value = self._evaluate_expression(value_expr, old_value)
+                    except OverflowError:
+                        final_value = None
+                    if not is_numeric_idf_value(final_value):
+                        self.logger.warning(f"  [跳过修改] {target_obj_type}.{target_attr} 的结果不是有效数值")
+                        continue
+                    if type(old_value) is int:
+                        if final_value != int(final_value):
+                            self.logger.warning(f"  [跳过修改] {target_obj_type}.{target_attr} 必须为整数")
                             continue
-                    
-                    # 检查是否为EnergyPlus特殊关键字，如果是则跳过修改
-                    # 这些关键字代表自动计算、特定行为等，不能被改成0或其他数值
-                    if self._is_special_value(old_value):
-                        self.logger.info(f"  [跳过修改] {target_obj_type} ({obj_name}): {target_attr} 原值为 '{old_value}'（特殊关键字），跳过")
-                        continue
+                        final_value = int(final_value)
 
-                    # 非数值字符串（如 None、DifferentialDryBulb 等枚举）不进行数值修改
-                    if isinstance(old_value, str) and not self._is_numeric_value(old_value):
-                        self.logger.info(f"  [跳过修改] {target_obj_type} ({obj_name}): {target_attr} 原值为 '{old_value}'（非数值字符串），跳过")
-                        continue
-                    
-                    final_value = self._evaluate_expression(value_expr, old_value)
-                    
                     # 【前置检查】关键参数必须符合基本约束，防止负值等非法参数导致CTF收敛问题
                     if not self._validate_parameter_value(target_obj_type, target_attr, final_value):
                         self.logger.warning(
@@ -476,7 +464,17 @@ class IDFModifier:
                         locked_skipped.add(key)
                         self.logger.info(f"  [跳过修改-规则限制] {object_type} ({object_name}): {field_name}")
                         continue
+                    original = getattr(obj, obj.fieldnames[index])
                     value = updates_map[key]['value']
+                    if not is_numeric_idf_value(original) or not is_numeric_idf_value(value):
+                        locked_skipped.add(key)
+                        continue
+                    if type(original) is int:
+                        if value != int(value):
+                            locked_skipped.add(key)
+                            continue
+                        value = int(value)
+                        updates_map[key]['value'] = value
                     replacements.append((value_start, value_end, str(value)))
                     executed_modifications.add(key)
                     self.logger.info(f"  [文本替换成功] {object_type} ({object_name}): {field_name} -> {value}")
@@ -509,26 +507,13 @@ class IDFModifier:
             update for key, update in updates_map.items() if key in executed_modifications
         ]
 
-        parameter_detail_lines = self._format_parameter_detail_lines(executed_updates)
-        if current_workflow_id and current_workflow_id in self.workflows:
-            self.workflows[current_workflow_id]['last_parameter_detail_lines'] = list(parameter_detail_lines)
-            self.workflows[current_workflow_id]['last_parameter_updates'] = [
-                {
-                    'type': upd.get('type'),
-                    'name': upd.get('name'),
-                    'field': upd.get('field'),
-                    'old_value': upd.get('old_value'),
-                    'value': upd.get('value'),
-                    'coefficient': upd.get('coefficient'),
-                    'expression': upd.get('expression'),
-                }
-                for upd in executed_updates
-            ]
-
+        self.round_parameter_detail_lines = self._format_parameter_detail_lines(executed_updates)
+        self.round_parameter_updates = executed_updates
+        for key, (value, reason) in self.pending_boundary_locks.items():
+            if key in executed_modifications and _values_equivalent(updates_map[key]["value"], value):
+                self.round_boundary_locks[".".join(key)] = reason
         self._print_modification_statistics(executed_updates)
-        
-        # ========== 更新字段修改频率统计 ==========
-        self._update_field_modification_history(executed_updates)
+
         return output_idf_path
 
     def _execute_modifications(self, plan, output_idf_path, source_idf_path):
